@@ -9,7 +9,7 @@ import androidx.navigation.fragment.findNavController
 import com.smartcart.app.R
 import com.smartcart.app.viewmodel.lists.ListEditorViewModel
 
-/** מסך 08 · עריכת רשימה. שלד: הכותרת מגיעה מה-ViewModel, והכפתורים מנווטים לפי גרף הניווט. */
+/** מסך 10 · עריכת רשימה. שלד: הכותרת מגיעה מה-ViewModel, והכפתורים מנווטים לפי גרף הניווט. */
 class ListEditorFragment : Fragment(R.layout.fragment_list_editor) {
 
     private val viewModel: ListEditorViewModel by viewModels()

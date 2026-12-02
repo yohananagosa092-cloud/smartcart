@@ -21,6 +21,9 @@ class ListRepository(private val dataSource: DataSource) {
         dataSource.getListsOwnedBy(dataSource.requireUid())
     }
 
+    /** המזהה של המשתמשת המחוברת, או null. מסך 10 משווה אותו ל-ownerUid כדי לדעת אם היא בעלת הרשימה. */
+    fun currentUid(): String? = dataSource.currentUid()
+
     suspend fun getList(listId: String): Result<ShoppingList?> = safeCall { dataSource.getList(listId) }
 
     /** משימה 21: הרשימה, ואחר כך גרסה חדשה בכל שינוי (למשל שם חדש). מסך 08 מאזין לזה. */

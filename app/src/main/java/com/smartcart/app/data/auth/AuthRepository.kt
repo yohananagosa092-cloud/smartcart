@@ -60,9 +60,8 @@ class AuthRepository(private val auth: AuthService) {
     fun signOut() = auth.signOut()
 
     private fun validEmail(email: String): String {
-        val trimmed = email.trim()
-        if (!EMAIL_PATTERN.matches(trimmed)) throw AppException(ErrorCode.INVALID_EMAIL)
-        return trimmed
+        if (!isValidEmail(email)) throw AppException(ErrorCode.INVALID_EMAIL)
+        return email.trim()
     }
 
     /** סיסמה: לפחות 8 תווים (מסך 02). */
@@ -74,5 +73,8 @@ class AuthRepository(private val auth: AuthService) {
     companion object {
         const val MIN_PASSWORD_LENGTH = 8
         private val EMAIL_PATTERN = Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
+
+        /** אותה בדיקת כתובת שמתבצעת לפני הפנייה ל-Firebase. מסך 01 משתמש בה כדי להציג שגיאה כבר בזמן ההקלדה. */
+        fun isValidEmail(email: String): Boolean = EMAIL_PATTERN.matches(email.trim())
     }
 }

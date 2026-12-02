@@ -9,7 +9,7 @@ import androidx.navigation.fragment.findNavController
 import com.smartcart.app.R
 import com.smartcart.app.viewmodel.lists.HomeViewModel
 
-/** מסך 05 · מסך הבית. שלד: הכותרת מגיעה מה-ViewModel, והכפתורים מנווטים לפי גרף הניווט. */
+/** מסך 06 · מסך הבית. שלד: הכותרת מגיעה מה-ViewModel, והכפתורים מנווטים לפי גרף הניווט. */
 class HomeFragment : Fragment(R.layout.fragment_home) {
 
     private val viewModel: HomeViewModel by viewModels()
