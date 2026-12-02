@@ -48,17 +48,21 @@ class ComparisonTypeViewModel(
     private val comparisons: ComparisonRepository = ServiceLocator.comparisonRepository,
 ) : ViewModel() {
 
+    /** כותרת המסך. _title אפשר לשנות רק מתוך ה-ViewModel; המסך מקבל את title, שאפשר רק לקרוא. */
     private val _title = MutableLiveData("11 · סוג ההשוואה")
     val title: LiveData<String> = _title
 
+    /** כל מצב המסך. המסך "מאזין" ל-state (LiveData) ומצייר את עצמו מחדש בכל שינוי. */
     private val _state = MutableLiveData(ComparisonTypeState())
     val state: LiveData<ComparisonTypeState> = _state
 
     /** הסכומים הנפוצים שמוצגים מתחת לשדה (רכיב 3 במסך). */
     val quickAmounts = listOf(150, 250, 400, 600)
 
+    /** המזהה של הרשימה שמשווים. null עד שהמסך קורא ל-load. */
     private var listId: String? = null
 
+    /** המצב הנוכחי של המסך (או מצב התחלתי, אם עוד אין). כל פעולה משנה עותק שלו. */
     private fun current() = _state.value ?: ComparisonTypeState()
 
     /**
@@ -74,10 +78,13 @@ class ComparisonTypeViewModel(
         }
     }
 
+    /** לחיצה על "לפי רשימת הקניות" או "לפי תקציב" (רכיב 1). */
     fun chooseMode(mode: ComparisonMode) = update(current().copy(mode = mode))
 
+    /** נקרא בכל הקלדה בשדה התקציב (רכיב 2). רווחים בהתחלה ובסוף נמחקים. */
     fun onBudgetTyped(text: String) = update(current().copy(budgetText = text.trim()))
 
+    /** לחיצה על אחד הסכומים הנפוצים (רכיב 3): ממלאת את שדה התקציב בסכום הזה. */
     fun chooseQuickAmount(amount: Int) = update(current().copy(budgetText = amount.toString()))
 
     /** "התחילי השוואה": יוצרת מסמך השוואה וקוראת ל-compareBasket (דרך ComparisonRepository). */

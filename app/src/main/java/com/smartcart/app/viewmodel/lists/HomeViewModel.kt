@@ -15,7 +15,9 @@ import kotlinx.coroutines.launch
 
 /** הרשימה שעודכנה לאחרונה, כפי שהיא מוצגת במסך הבית (רכיב 3). */
 data class LatestList(
+    /** המזהה של הרשימה, כדי שלחיצה עליה תפתח אותה במסך 10. */
     val id: String,
+    /** שם הרשימה. */
     val name: String,
     /** הרשת הזולה מההשוואה האחרונה, או null אם הרשימה עוד לא הושוותה. */
     val cheapestChain: ChainId?,
@@ -58,12 +60,15 @@ class HomeViewModel(
     private val users: UserRepository = ServiceLocator.userRepository,
 ) : ViewModel() {
 
+    /** כותרת המסך. _title אפשר לשנות רק מתוך ה-ViewModel; המסך מקבל את title, שאפשר רק לקרוא. */
     private val _title = MutableLiveData("06 · מסך הבית")
     val title: LiveData<String> = _title
 
+    /** כל מצב המסך. המסך "מאזין" ל-state (LiveData) ומצייר את עצמו מחדש בכל שינוי. */
     private val _state = MutableLiveData(HomeState())
     val state: LiveData<HomeState> = _state
 
+    /** המצב הנוכחי של המסך (או מצב התחלתי, אם עוד אין). */
     private fun current() = _state.value ?: HomeState()
 
     /**

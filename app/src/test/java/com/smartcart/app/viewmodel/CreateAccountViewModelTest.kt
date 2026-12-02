@@ -29,18 +29,23 @@ class CreateAccountViewModelTest {
     @get:Rule
     val instantLiveData = InstantTaskExecutorRule()
 
+    /** שירות אימות מדומה (שומר חשבונות בזיכרון), ושכבת האימות שעובדת מולו. */
     private val service = FakeAuthService()
     private val auth = AuthRepository(service)
 
+    /** לפני כל בדיקה: viewModelScope רץ על Dispatcher של בדיקות, שמריץ כל פעולה מיד. */
     @Before
     fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher()) // viewModelScope רץ מיד בבדיקה
 
+    /** אחרי כל בדיקה: מחזירים את ה-Dispatcher הרגיל, כדי שבדיקה אחת לא תשפיע על הבאה. */
     @After
     fun tearDown() = Dispatchers.resetMain()
 
+    /** המצב הנוכחי של המסך. ה-!! אומר "אני בטוחה שיש ערך" (תמיד יש מצב התחלתי). */
     private fun state(vm: CreateAccountViewModel) = vm.state.value!!
 
     /** ViewModel שכל השדות בו מולאו נכון ותנאי השימוש אושרו. */
+    /** יוצרת ViewModel שבו כל השדות כבר מולאו נכון ותנאי השימוש אושרו, כדי לא לחזור על זה בכל בדיקה. */
     private fun filledViewModel(email: String = "yiska@test.com") = CreateAccountViewModel(auth).apply {
         onNameTyped("יסכה נגוסה")
         onEmailTyped(email)
@@ -48,6 +53,7 @@ class CreateAccountViewModelTest {
         onTermsChecked(true)
     }
 
+    /** טופס ריק: לא מציגים הודעות שגיאה (המשתמשת עוד לא התחילה להקליד), אבל הכפתור "צרי חשבון" מושבת. */
     @Test
     fun anEmptyFormShowsNoErrorsButTheButtonIsDisabled() {
         val vm = CreateAccountViewModel(auth)
@@ -58,6 +64,7 @@ class CreateAccountViewModelTest {
         assertFalse(state(vm).canSubmit)
     }
 
+    /** שם מלא חייב להיות באורך 2 עד 40 תווים. בודקים ערכים שגויים (תו אחד, 41 תווים) ותקינים (2, 40 תווים). */
     @Test
     fun nameMustBe2To40Characters() {
         val vm = CreateAccountViewModel(auth)
@@ -72,6 +79,7 @@ class CreateAccountViewModelTest {
         }
     }
 
+    /** כתובת מייל חייבת להיות במבנה תקין (משהו@משהו.סיומת). בודקים כמה כתובות שגויות ואחת תקינה. */
     @Test
     fun emailMustBeAValidAddress() {
         val vm = CreateAccountViewModel(auth)
@@ -84,6 +92,7 @@ class CreateAccountViewModelTest {
         assertFalse(state(vm).emailError)
     }
 
+    /** סיסמה חייבת להיות 8 תווים לפחות: 7 תווים נדחים, 8 תווים מתקבלים. */
     @Test
     fun passwordMustBeAtLeast8Characters() {
         val vm = CreateAccountViewModel(auth)
@@ -95,6 +104,7 @@ class CreateAccountViewModelTest {
         assertFalse(state(vm).passwordError)
     }
 
+    /** מד חוזק הסיסמה: חלשה (פחות מ-8), בינונית, חזקה (שלושה סוגי תווים, או 12 תווים עם שני סוגים). המד רק מציג ולא חוסם. */
     @Test
     fun theStrengthMeterFollowsLengthAndKindsOfCharacters() {
         val vm = CreateAccountViewModel(auth)
@@ -120,6 +130,7 @@ class CreateAccountViewModelTest {
         assertTrue(state(vm).canSubmit)
     }
 
+    /** הכפתור פעיל רק כשכל השדות תקינים וגם תנאי השימוש אושרו. מספיק שדבר אחד חסר כדי שיושבת. */
     @Test
     fun theButtonIsEnabledOnlyWhenEverythingIsValidAndTheTermsAreAccepted() {
         val vm = filledViewModel()
@@ -133,6 +144,7 @@ class CreateAccountViewModelTest {
         assertFalse("a short password disables the button", state(vm).canSubmit)
     }
 
+    /** לחיצה על "צרי חשבון": החשבון נוצר עם השם הנכון, נשלח מייל אימות, והמסך עובר למסך 02. */
     @Test
     fun submittingCreatesTheAccountAndSendsAVerificationEmail() {
         val vm = filledViewModel()
@@ -149,6 +161,7 @@ class CreateAccountViewModelTest {
         assertEquals(1, service.verificationEmailsSent)
     }
 
+    /** הרשמה עם מייל שכבר רשום: מוצגת השגיאה EMAIL_IN_USE (המסך יפנה להתחברות), ולא עוברים למסך הבא. */
     @Test
     fun anEmailThatIsAlreadyRegisteredShowsAnError() {
         filledViewModel("taken@test.com").submit()
@@ -162,6 +175,7 @@ class CreateAccountViewModelTest {
         assertFalse(state(vm).loading)
     }
 
+    /** ניסיון להירשם בלי לאשר את תנאי השימוש: לא קורה כלום, ולא נוצר חשבון. */
     @Test
     fun submittingWithoutAcceptingTheTermsDoesNothing() {
         val vm = filledViewModel()

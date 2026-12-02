@@ -33,6 +33,7 @@ class HomeViewModelTest {
     @get:Rule
     val instantLiveData = InstantTaskExecutorRule()
 
+    /** נתוני הדמה: מקור נתונים בזיכרון, בלי השהיה ובלי רשימה לדוגמה, וה-Repositories שעובדים מולו. */
     private val source = FakeDataSource(delayMs = 0, seed = false)
     private val lists = ListRepository(source)
     private val items = ItemRepository(source)
@@ -41,14 +42,18 @@ class HomeViewModelTest {
     private val sharing = SharingRepository(source)
     private val comparisons = ComparisonRepository(source)
 
+    /** לפני כל בדיקה: viewModelScope רץ על Dispatcher של בדיקות, שמריץ כל פעולה מיד. */
     @Before
     fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher()) // viewModelScope רץ מיד בבדיקה
 
+    /** אחרי כל בדיקה: מחזירים את ה-Dispatcher הרגיל, כדי שבדיקה אחת לא תשפיע על הבאה. */
     @After
     fun tearDown() = Dispatchers.resetMain()
 
+    /** המצב הנוכחי של המסך. ה-!! אומר "אני בטוחה שיש ערך" (תמיד יש מצב התחלתי). */
     private fun state(vm: HomeViewModel) = vm.state.value!!
 
+    /** יוצרת ViewModel של מסך הבית וטוענת את הנתונים, כמו כשהמסך נפתח. */
     private fun loadedViewModel() = HomeViewModel(lists, users).apply { load() }
 
     /** מחברת משתמשת ויוצרת לה פרופיל. */
@@ -71,6 +76,7 @@ class HomeViewModelTest {
         source.signedInUid = backTo
     }
 
+    /** משתמשת חדשה בלי רשימות: כל המונים 0, ואין "רשימה אחרונה". */
     @Test
     fun withoutListsAllCountersAreZero() {
         signIn("yiska", "יסכה נגוסה")
@@ -84,6 +90,7 @@ class HomeViewModelTest {
         assertFalse(state(vm).loading)
     }
 
+    /** הברכה "שלום ..." וראשי התיבות בתמונת הפרופיל לקוחים מהשם בפרופיל ("יסכה נגוסה" ← "ינ"). */
     @Test
     fun greetingAndInitialsComeFromTheProfile() {
         signIn("yiska", "יסכה נגוסה")
@@ -94,6 +101,7 @@ class HomeViewModelTest {
         assertEquals("ינ", state(vm).initials)
     }
 
+    /** שלוש רשימות, ובאחת מהן הצטרפה משתתפת: שיצרתי 3, שיתפתי 1, פרטיות 2. תמיד שיצרתי = שיתפתי + פרטיות. */
     @Test
     fun createdEqualsSharedPlusPrivate() {
         signIn("yiska", "יסכה נגוסה")
@@ -109,6 +117,7 @@ class HomeViewModelTest {
         assertEquals(2, state(vm).privateCount)
     }
 
+    /** רשימה שמישהי אחרת יצרה ושיתפה איתי לא נספרת במונים של מסך הבית (היא מוצגת במסך 17). */
     @Test
     fun aListSomeoneElseSharedWithMeIsNotCounted() {
         signIn("orneal", "אורנאל דהן")
@@ -124,6 +133,7 @@ class HomeViewModelTest {
         assertNull(state(vm).latestList)
     }
 
+    /** "הרשימה האחרונה" היא זו שעודכנה אחרונה, ומוצגת איתה הרשת הזולה והסכום מההשוואה האחרונה. */
     @Test
     fun theLatestListIsTheLastUpdatedWithItsLastComparison() {
         signIn("yiska", "יסכה נגוסה")
@@ -145,6 +155,7 @@ class HomeViewModelTest {
         assertNotNull(latest.cheapestTotal)
     }
 
+    /** רשימה שעוד לא הושוותה מוצגת בלי רשת ובלי סכום. */
     @Test
     fun aListThatWasNotComparedHasNoChainOrTotal() {
         signIn("yiska", "יסכה נגוסה")
@@ -157,6 +168,7 @@ class HomeViewModelTest {
         assertNull(state(vm).latestList!!.cheapestTotal)
     }
 
+    /** ראשי תיבות: אות ראשונה של השם הפרטי ושל שם המשפחה. שם של מילה אחת: אות אחת. רווחים מיותרים לא מפריעים. */
     @Test
     fun initialsUseTheFirstLetterOfTheFirstTwoWords() {
         assertEquals("ינ", initialsOf("יסכה נגוסה"))

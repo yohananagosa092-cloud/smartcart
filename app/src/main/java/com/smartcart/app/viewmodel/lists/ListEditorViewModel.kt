@@ -58,12 +58,15 @@ class ListEditorViewModel(
     private val sharing: SharingRepository = ServiceLocator.sharingRepository,
 ) : ViewModel() {
 
+    /** כותרת המסך. _title אפשר לשנות רק מתוך ה-ViewModel; המסך מקבל את title, שאפשר רק לקרוא. */
     private val _title = MutableLiveData("10 · עריכת רשימה")
     val title: LiveData<String> = _title
 
+    /** כל מצב המסך. המסך "מאזין" ל-state (LiveData) ומצייר את עצמו מחדש בכל שינוי. */
     private val _state = MutableLiveData(ListEditorState())
     val state: LiveData<ListEditorState> = _state
 
+    /** המזהה של הרשימה הפתוחה. null עד שהמסך קורא ל-load. */
     private var listId: String? = null
 
     /** המזהה של המשתמשת המחוברת, נשמר בטעינה. לפיו יודעים אם היא בעלת הרשימה. */
@@ -72,6 +75,7 @@ class ListEditorViewModel(
     /** המשתתפות שכבר נטענו, כדי לטעון אותן מחדש רק כשמשתתפת מצטרפת או מוסרת. */
     private var loadedMemberUids: List<String>? = null
 
+    /** המצב הנוכחי של המסך (או מצב התחלתי, אם עוד אין). כל עדכון משנה עותק שלו. */
     private fun current() = _state.value ?: ListEditorState()
 
     /** מתחילה להאזין לרשימה ולפריטים שלה. כל שינוי ב-Firestore מגיע לכאן ומעדכן את המסך. */
@@ -98,8 +102,10 @@ class ListEditorViewModel(
         viewModelScope.launch { items.changeQuantity(id, item, quantity).onFailure { fail(it) } }
     }
 
+    /** כפתור + בבורר הכמות: מגדיל ב-1 (עד 999). */
     fun increase(item: ListItem) = changeQuantity(item, item.quantity + 1)
 
+    /** כפתור − בבורר הכמות: מקטין ב-1 (לא פחות מ-1; להסרה מחליקים את השורה). */
     fun decrease(item: ListItem) = changeQuantity(item, item.quantity - 1)
 
     /** הערה חופשית לפריט (רכיב 6), למשל "ללא לקטוז". */
@@ -142,6 +148,10 @@ class ListEditorViewModel(
         _state.value = current().copy(error = null)
     }
 
+    /**
+     * נקרא בכל פעם שהרשימה משתנה ב-Firestore (שם, תוצאת השוואה, משתתפות).
+     * null = הרשימה לא קיימת יותר, והמסך נסגר.
+     */
     private fun onListChanged(list: ShoppingList?) {
         if (list == null) {
             _state.value = current().copy(closed = true)
@@ -162,6 +172,7 @@ class ListEditorViewModel(
         }
     }
 
+    /** טוענת את המשתתפות ברשימה ומחשבת את ראשי התיבות שלהן (רכיב 4). */
     private fun loadMembers(listId: String) {
         viewModelScope.launch {
             sharing.members(listId)
@@ -172,6 +183,7 @@ class ListEditorViewModel(
         }
     }
 
+    /** שומרת במצב את קוד השגיאה, כדי שהמסך יציג הודעה. שגיאה לא מוכרת נחשבת שגיאת רשת. */
     private fun fail(e: Throwable) {
         val code = (e as? AppException)?.code
         _state.value = current().copy(error = code ?: ErrorCode.NETWORK_ERROR)

@@ -37,6 +37,7 @@ class ListEditorViewModelTest {
     @get:Rule
     val instantLiveData = InstantTaskExecutorRule()
 
+    /** נתוני הדמה: מקור נתונים בזיכרון, בלי השהיה ובלי רשימה לדוגמה, וה-Repositories שעובדים מולו. */
     private val source = FakeDataSource(delayMs = 0, seed = false)
     private val lists = ListRepository(source)
     private val items = ItemRepository(source)
@@ -45,29 +46,36 @@ class ListEditorViewModelTest {
     private val sharing = SharingRepository(source)
     private val comparisons = ComparisonRepository(source)
 
+    /** לפני כל בדיקה: viewModelScope רץ על Dispatcher של בדיקות, שמריץ כל פעולה מיד. */
     @Before
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher()) // viewModelScope רץ מיד בבדיקה
         signIn(OWNER, "יסכה נגוסה")
     }
 
+    /** אחרי כל בדיקה: מחזירים את ה-Dispatcher הרגיל, כדי שבדיקה אחת לא תשפיע על הבאה. */
     @After
     fun tearDown() = Dispatchers.resetMain()
 
+    /** המצב הנוכחי של המסך. ה-!! אומר "אני בטוחה שיש ערך" (תמיד יש מצב התחלתי). */
     private fun state(vm: ListEditorViewModel) = vm.state.value!!
 
+    /** מחברת משתמשת ויוצרת לה פרופיל (השם שלה מוצג ברשימות משותפות). */
     private fun signIn(uid: String, name: String) = runBlocking {
         source.signedInUid = uid
         users.createProfile(name, "$uid@test.com").getOrThrow()
     }
 
+    /** יוצרת רשימה חדשה (של המשתמשת המחוברת) ומחזירה את המזהה שלה. */
     private fun newList(name: String = "קנייה שבועית"): String = runBlocking { lists.createList(name).getOrThrow().id }
 
     /** מוסיפה לרשימה את המוצר הראשון שנמצא בחיפוש. */
+    /** מוסיפה לרשימה את המוצר הראשון שנמצא בחיפוש, כמו לחיצה על + במסך 09. */
     private fun addProduct(listId: String, query: String) = runBlocking {
         items.addProduct(listId, products.search(query).getOrThrow().first()).getOrThrow()
     }
 
+    /** יוצרת ViewModel של מסך 10 ופותחת בו את הרשימה, כמו כשהמסך נפתח. */
     private fun openEditor(listId: String) = ListEditorViewModel(lists, items, sharing).apply { load(listId) }
 
     /** אורנאל מצטרפת לרשימה דרך קישור ההזמנה, ואז יסכה מתחברת חזרה. */
@@ -78,6 +86,7 @@ class ListEditorViewModelTest {
         source.signedInUid = OWNER
     }
 
+    /** פתיחת רשימה: מוצגים השם, הפריטים, ראשי התיבות של המשתתפות, וזיהוי שהמשתמשת היא בעלת הרשימה. */
     @Test
     fun loadingShowsTheNameTheItemsAndTheOwner() {
         val listId = newList()
@@ -92,6 +101,7 @@ class ListEditorViewModelTest {
         assertEquals(listOf("ינ"), state(vm).memberInitials)
     }
 
+    /** הכפתור "השווי בין רשתות" מושבת ברשימה ריקה, ונהיה פעיל ברגע שנוסף פריט. */
     @Test
     fun compareIsEnabledOnlyWhenTheListHasItems() {
         val listId = newList()
@@ -103,6 +113,7 @@ class ListEditorViewModelTest {
         assertTrue(state(vm).canCompare)
     }
 
+    /** זמן אמת: משתתפת אחרת מוסיפה פריט מהטלפון שלה, והמסך שלי מתעדכן לבד בלי לרענן. */
     @Test
     fun changesByAnotherMemberAppearInRealTime() {
         val listId = newList()
@@ -119,6 +130,7 @@ class ListEditorViewModelTest {
         assertTrue(state(vm).isOwner)
     }
 
+    /** בורר הכמות: אי אפשר לרדת מתחת ל-1 או לעלות מעל 999, ושינוי בתוך הטווח נשמר. */
     @Test
     fun quantityChangesStayBetween1And999() {
         val listId = newList()
@@ -138,6 +150,7 @@ class ListEditorViewModelTest {
         assertEquals("cannot go above 999", 999, state(vm).items.single().quantity)
     }
 
+    /** הערה לפריט (למשל "ללא לקטוז") נשמרת ומוצגת. */
     @Test
     fun aNoteIsSavedOnTheItem() {
         val listId = newList()
@@ -149,6 +162,7 @@ class ListEditorViewModelTest {
         assertEquals("ללא לקטוז", state(vm).items.single().note)
     }
 
+    /** הסרת פריט מוציאה אותו מהרשימה, והשאר נשארים. */
     @Test
     fun removingAnItemTakesItOffTheList() {
         val listId = newList()
@@ -161,6 +175,7 @@ class ListEditorViewModelTest {
         assertEquals(1, state(vm).items.size)
     }
 
+    /** בעלת הרשימה יכולה לשנות את השם, והשם החדש מוצג. */
     @Test
     fun theOwnerCanRenameTheList() {
         val listId = newList()
@@ -172,6 +187,7 @@ class ListEditorViewModelTest {
         assertFalse(state(vm).nameError)
     }
 
+    /** שם לא תקין (41 תווים, או רק רווחים) נדחה: מוצגת שגיאה והשם הקודם נשאר. */
     @Test
     fun aNameLongerThan40CharactersIsRejected() {
         val listId = newList()
@@ -185,6 +201,7 @@ class ListEditorViewModelTest {
         assertEquals("קנייה שבועית", state(vm).name)
     }
 
+    /** משתתפת שאינה בעלת הרשימה לא יכולה לשנות שם או למחוק את הרשימה. */
     @Test
     fun aMemberWhoIsNotTheOwnerCannotRenameOrDelete() {
         val listId = newList()
@@ -202,6 +219,7 @@ class ListEditorViewModelTest {
         assertEquals(1, runBlocking { lists.myLists().getOrThrow() }.size)
     }
 
+    /** מחיקת הרשימה בידי בעלת הרשימה: הרשימה נמחקת והמסך נסגר. */
     @Test
     fun deletingTheListClosesTheScreen() {
         val listId = newList()
@@ -213,6 +231,7 @@ class ListEditorViewModelTest {
         assertNull(runBlocking { lists.getList(listId).getOrThrow() })
     }
 
+    /** אחרי השוואה לפי תקציב של 250 ₪: מוצגים התקציב וכמה נשאר ממנו ברשת הזולה. */
     @Test
     fun theBudgetOfTheLastComparisonIsShownWithWhatIsLeft() {
         val listId = newList()
@@ -227,6 +246,7 @@ class ListEditorViewModelTest {
         assertEquals(250 - list.lastCheapestTotal!!, state(vm).budgetLeft!!, 0.001)
     }
 
+    /** אחרי השוואה לפי רשימה (בלי תקציב): רכיב התקציב לא מוצג. */
     @Test
     fun aComparisonByListShowsNoBudget() {
         val listId = newList()
@@ -239,6 +259,7 @@ class ListEditorViewModelTest {
         assertNull(state(vm).budgetLeft)
     }
 
+    /** כשהשרת דוחה פעולה (כאן: משתמשת שאינה משתתפת), מוצגת שגיאה, והיא נעלמת אחרי שהמסך הציג אותה. */
     @Test
     fun anErrorFromTheServerIsShown() {
         val listId = newList()
@@ -255,6 +276,7 @@ class ListEditorViewModelTest {
         assertNull(state(vm).error)
     }
 
+    /** המזהים של שתי המשתמשות בבדיקות: יסכה (בעלת הרשימה) ואורנאל (משתתפת). */
     private companion object {
         const val OWNER = "yiska"
         const val EDITOR = "orneal"

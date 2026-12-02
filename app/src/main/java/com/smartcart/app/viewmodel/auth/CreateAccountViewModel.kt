@@ -18,8 +18,11 @@ enum class PasswordStrength { WEAK, MEDIUM, STRONG }
  * המסך מאזין לו ומתעדכן בכל שינוי.
  */
 data class CreateAccountState(
+    /** מה שהוקלד בשדה השם המלא (רכיב 1). */
     val name: String = "",
+    /** מה שהוקלד בשדה המייל (רכיב 2). */
     val email: String = "",
+    /** מה שהוקלד בשדה הסיסמה (רכיב 3). */
     val password: String = "",
     /** תיבת הסימון "אני מסכימה לתנאי השימוש" (רכיב 4). */
     val termsAccepted: Boolean = false,
@@ -55,20 +58,27 @@ class CreateAccountViewModel(
     private val auth: AuthRepository = ServiceLocator.authRepository,
 ) : ViewModel() {
 
+    /** כותרת המסך. _title אפשר לשנות רק מתוך ה-ViewModel; המסך מקבל את title, שאפשר רק לקרוא. */
     private val _title = MutableLiveData("01 · הרשמה")
     val title: LiveData<String> = _title
 
+    /** כל מצב המסך. המסך "מאזין" ל-state (LiveData) ומצייר את עצמו מחדש בכל שינוי. */
     private val _state = MutableLiveData(CreateAccountState())
     val state: LiveData<CreateAccountState> = _state
 
+    /** המצב הנוכחי של המסך (או מצב התחלתי, אם עוד אין). כל פעולה משנה עותק שלו. */
     private fun current() = _state.value ?: CreateAccountState()
 
+    /** נקרא בכל הקלדה בשדה השם (רכיב 1). הודעת שגיאה קודמת מהשרת נמחקת. */
     fun onNameTyped(text: String) = update(current().copy(name = text, error = null))
 
+    /** נקרא בכל הקלדה בשדה המייל (רכיב 2). הודעת שגיאה קודמת מהשרת נמחקת. */
     fun onEmailTyped(text: String) = update(current().copy(email = text, error = null))
 
+    /** נקרא בכל הקלדה בשדה הסיסמה (רכיב 3). מעדכן גם את מד החוזק. */
     fun onPasswordTyped(text: String) = update(current().copy(password = text, error = null))
 
+    /** סימון או ביטול של "אני מסכימה לתנאי השימוש" (רכיב 4). */
     fun onTermsChecked(checked: Boolean) = update(current().copy(termsAccepted = checked))
 
     /** "צרי חשבון": יוצרת את החשבון, ו-AuthRepository שולח קישור אימות למייל. */
