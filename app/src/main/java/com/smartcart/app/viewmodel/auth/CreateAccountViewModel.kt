@@ -10,6 +10,9 @@ import com.smartcart.app.data.ServiceLocator
 import com.smartcart.app.data.auth.AuthRepository
 import kotlinx.coroutines.launch
 
+/** מד חוזק הסיסמה במסך 01 (רכיב 3). המד רק מציג; החובה היחידה היא 8 תווים לפחות. */
+enum class PasswordStrength { WEAK, MEDIUM, STRONG }
+
 /**
  * כל מה שמסך 01 צריך כדי להציג את עצמו, באובייקט אחד.
  * המסך מאזין לו ומתעדכן בכל שינוי.
@@ -26,6 +29,8 @@ data class CreateAccountState(
     val emailError: Boolean = false,
     /** true כשהסיסמה קצרה מ-8 תווים. */
     val passwordError: Boolean = false,
+    /** החוזק של הסיסמה שהוקלדה, למד החוזק. */
+    val passwordStrength: PasswordStrength = PasswordStrength.WEAK,
     /** האם הכפתור "צרי חשבון" פעיל: כל השדות תקינים ותנאי השימוש אושרו. */
     val canSubmit: Boolean = false,
     /** true בזמן שהחשבון נוצר. */
@@ -96,6 +101,7 @@ class CreateAccountViewModel(
             nameError = s.name.isNotEmpty() && !nameOk,
             emailError = s.email.isNotEmpty() && !emailOk,
             passwordError = s.password.isNotEmpty() && !passwordOk,
+            passwordStrength = strengthOf(s.password),
             canSubmit = nameOk && emailOk && passwordOk && s.termsAccepted,
         )
     }
@@ -104,5 +110,25 @@ class CreateAccountViewModel(
         /** שם מלא: 2 עד 40 תווים (מסך 01, רכיב 1). */
         const val MIN_NAME = 2
         const val MAX_NAME = 40
+
+        /**
+         * חוזק הסיסמה. סוגי התווים: אותיות (בכל שפה), ספרות וסימנים.
+         * - חלשה: פחות מ-8 תווים (אי אפשר ליצור חשבון).
+         * - חזקה: 8 תווים לפחות עם שלושת הסוגים, או 12 תווים לפחות עם שני סוגים.
+         * - בינונית: כל סיסמה אחרת של 8 תווים לפחות.
+         */
+        fun strengthOf(password: String): PasswordStrength {
+            if (password.length < AuthRepository.MIN_PASSWORD_LENGTH) return PasswordStrength.WEAK
+            val kinds = listOf(
+                password.any { it.isLetter() },
+                password.any { it.isDigit() },
+                password.any { !it.isLetterOrDigit() },
+            ).count { it }
+            val strong = kinds == 3 || (password.length >= STRONG_LENGTH && kinds >= 2)
+            return if (strong) PasswordStrength.STRONG else PasswordStrength.MEDIUM
+        }
+
+        /** אורך שממנו מספיקים שני סוגי תווים לסיסמה חזקה. */
+        const val STRONG_LENGTH = 12
     }
 }

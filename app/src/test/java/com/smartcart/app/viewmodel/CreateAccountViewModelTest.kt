@@ -5,6 +5,7 @@ import com.smartcart.app.data.ErrorCode
 import com.smartcart.app.data.auth.AuthRepository
 import com.smartcart.app.data.auth.FakeAuthService
 import com.smartcart.app.viewmodel.auth.CreateAccountViewModel
+import com.smartcart.app.viewmodel.auth.PasswordStrength
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -92,6 +93,31 @@ class CreateAccountViewModelTest {
 
         vm.onPasswordTyped("12345678")
         assertFalse(state(vm).passwordError)
+    }
+
+    @Test
+    fun theStrengthMeterFollowsLengthAndKindsOfCharacters() {
+        val vm = CreateAccountViewModel(auth)
+
+        val expected = mapOf(
+            "abc12" to PasswordStrength.WEAK, // קצרה מ-8
+            "abcdefgh" to PasswordStrength.MEDIUM, // רק אותיות
+            "abcd1234" to PasswordStrength.MEDIUM, // שני סוגים, פחות מ-12 תווים
+            "abc123!@" to PasswordStrength.STRONG, // אותיות, ספרות וסימנים
+            "abcdef123456" to PasswordStrength.STRONG, // 12 תווים עם שני סוגים
+            "סיסמה1234!" to PasswordStrength.STRONG, // גם אותיות בעברית נחשבות
+        )
+        for ((password, strength) in expected) {
+            vm.onPasswordTyped(password)
+            assertEquals("\"$password\"", strength, state(vm).passwordStrength)
+        }
+
+        // המד רק מציג: סיסמה בינונית מספיקה ליצירת חשבון
+        vm.onNameTyped("יסכה נגוסה")
+        vm.onEmailTyped("yiska@test.com")
+        vm.onTermsChecked(true)
+        vm.onPasswordTyped("abcdefgh")
+        assertTrue(state(vm).canSubmit)
     }
 
     @Test
