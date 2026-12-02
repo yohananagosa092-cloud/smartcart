@@ -4,9 +4,13 @@
  * ts-jest מתרגם את TypeScript בזמן הבדיקה, לפי tsconfig.test.json.
  */
 module.exports = {
+  // הבדיקות רצות בסביבת Node.js (כמו השרת), ולא בסביבת דפדפן
   testEnvironment: "node",
+  // איפה לחפש בדיקות: רק בתיקייה test
   roots: ["<rootDir>/test"],
+  // איזה קבצים הם בדיקות: כל קובץ שנגמר ב-.test.ts
   testMatch: ["**/*.test.ts"],
+  // קבצי TypeScript (.ts) עוברים דרך ts-jest, שמתרגם אותם ל-JavaScript שאפשר להריץ
   transform: {
     "^.+\\.ts$": ["ts-jest", {tsconfig: "tsconfig.test.json"}],
   },
