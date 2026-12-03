@@ -27,6 +27,7 @@ export class PortalClient {
     const res = await fetch(BASE + path, {
       ...init,
       redirect: "manual",
+      signal: AbortSignal.timeout(60_000),
       headers: {...(init.headers as Record<string, string>), Cookie: this.cookieHeader()},
     });
     this.storeCookies(res);
