@@ -79,8 +79,9 @@ service cloud.firestore {
         && (resource.data.ownerUid == request.auth.uid
             || request.auth.uid in resource.data.memberUids);
 
-      // Création : la créatrice est la propriétaire et l'unique membre. Les compteurs
-      // et le lien d'invitation sont gérés par les fonctions, donc ils démarrent à vide.
+      // Création : la créatrice est la propriétaire et l'unique membre. Les compteurs,
+      // le lien d'invitation et la dernière comparaison (compareBasket) sont gérés par
+      // les fonctions, donc ils démarrent à vide.
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly([
           'name', 'ownerUid', 'memberUids', 'inviteToken', 'itemCount', 'createdAt',
@@ -89,7 +90,11 @@ service cloud.firestore {
         && request.resource.data.memberUids == [request.auth.uid]
         && validListName(request.resource.data.name)
         && request.resource.data.get('itemCount', 0) == 0
-        && request.resource.data.get('inviteToken', null) == null;
+        && request.resource.data.get('inviteToken', null) == null
+        && request.resource.data.get('lastComparisonId', null) == null
+        && request.resource.data.get('lastCheapestChain', null) == null
+        && request.resource.data.get('lastCheapestTotal', null) == null
+        && request.resource.data.get('lastBudget', null) == null;
 
       // Seule la propriétaire change le nom. ownerUid et memberUids ne changent jamais
       // depuis l'application (joinList, removeMember), et les compteurs non plus.
