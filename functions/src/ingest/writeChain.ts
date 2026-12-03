@@ -1,5 +1,5 @@
 import {Firestore, FieldValue, Timestamp, WriteBatch} from "firebase-admin/firestore";
-import {COLLECTIONS, ChainId, ChainPrice} from "../models";
+import {COLLECTIONS, ChainId, ChainPrice, ProductDoc} from "../models";
 import {diffPrices} from "./diffPrices";
 import {ParsedItem} from "./parsePriceFull";
 import {buildSearchPrefixes} from "./searchPrefixes";
@@ -34,6 +34,39 @@ async function commitInBatches(db: Firestore, ops: Op[]): Promise<void> {
 }
 
 /**
+ * Codes-barres, parmi les produits nouveaux pour cette enseigne et dont une
+ * description est vide, qui existent déjà (écrits par une autre enseigne).
+ * Seuls ces produits incomplets sont lus, pour limiter le nombre de lectures.
+ */
+async function existingIncomplete(db: Firestore, items: ParsedItem[]): Promise<Set<string>> {
+  const products = db.collection(COLLECTIONS.products);
+  const refs = items
+    .filter((i) => !i.name || !i.brand || !i.unitDescription)
+    .map((i) => products.doc(i.barcode));
+  const found = new Set<string>();
+  for (let i = 0; i < refs.length; i += READ_CHUNK) {
+    for (const snap of await db.getAll(...refs.slice(i, i + READ_CHUNK))) {
+      if (snap.exists) found.add(snap.id);
+    }
+  }
+  return found;
+}
+
+/**
+ * Champs descriptifs à écrire pour un produit nouveau pour l'enseigne. Si le produit
+ * existe déjà, une valeur vide n'est pas écrite : elle effacerait celle d'une autre
+ * enseigne. Un produit qui n'existe pas encore reçoit tous les champs, même vides.
+ */
+function descriptionFields(item: ParsedItem, exists: boolean): Partial<ProductDoc> {
+  const keep = (value: string) => !exists || value !== "";
+  return {
+    ...(keep(item.name) && {name: item.name, searchPrefixes: buildSearchPrefixes(item.name)}),
+    ...(keep(item.brand) && {brand: item.brand}),
+    ...(keep(item.unitDescription) && {unitDescription: item.unitDescription}),
+  };
+}
+
+/**
  * Prépare la suppression du prix de l'enseigne pour les produits retirés du fichier.
  * Un produit qui n'a plus de prix dans aucune enseigne est supprimé en entier :
  * il ne servirait plus à rien dans la recherche ni dans la comparaison.
@@ -58,7 +91,8 @@ async function removalOps(db: Firestore, chainId: ChainId, barcodes: string[]): 
 /**
  * Écrit les changements d'une enseigne par rapport à la collecte précédente :
  *  - produit nouveau : products/{barcode} complet (name, brand, unitDescription,
- *    searchPrefixes, prices.{chainId}) ;
+ *    searchPrefixes, prices.{chainId}) ; s'il existe déjà par une autre enseigne,
+ *    une description vide ne remplace pas la sienne ;
  *  - prix modifié : seulement prices.{chainId} ;
  *  - produit retiré : le champ prices.{chainId} est supprimé ;
  *  - prix identique : rien n'est écrit.
@@ -85,17 +119,12 @@ export async function writeChain(
   const diff = diffPrices(items, previous?.prices ?? null);
 
   const ops: Op[] = [];
+  const existing = await existingIncomplete(db, diff.added);
   for (const item of diff.added) {
     const price: ChainPrice = {price: item.price, updatedAt: now};
     ops.push((b) => b.set(
       products.doc(item.barcode),
-      {
-        name: item.name,
-        brand: item.brand,
-        unitDescription: item.unitDescription,
-        searchPrefixes: buildSearchPrefixes(item.name),
-        prices: {[chainId]: price},
-      },
+      {...descriptionFields(item, existing.has(item.barcode)), prices: {[chainId]: price}},
       {merge: true},
     ));
   }
