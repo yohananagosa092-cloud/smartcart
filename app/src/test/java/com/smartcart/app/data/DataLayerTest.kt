@@ -106,6 +106,17 @@ class DataLayerTest {
         assertEquals(listOf(Role.OWNER, Role.EDITOR), sharing.members(list.id).getOrThrow().map { it.role })
     }
 
+    /** אינטגרציה 1: ensureProfile יוצרת פרופיל רק בפעם הראשונה, ולא דורסת שם שהמשתמשת שינתה. */
+    @Test
+    fun ensureProfileCreatesOnlyOnce() = runBlocking {
+        val first = users.ensureProfile("דנה", "Dana@Test.com").getOrThrow()
+        assertEquals("dana@test.com", first.email)
+
+        users.updateDisplayName("דנה כהן").getOrThrow()
+        // התחברות נוספת: הפרופיל כבר קיים, אז הוא חוזר כמו שהוא ולא נוצר מחדש
+        assertEquals("דנה כהן", users.ensureProfile("דנה", "dana@test.com").getOrThrow().displayName)
+    }
+
     @Test
     fun listenersReceiveEveryChange() = runBlocking {
         val list = lists.createList("קניות").getOrThrow()
