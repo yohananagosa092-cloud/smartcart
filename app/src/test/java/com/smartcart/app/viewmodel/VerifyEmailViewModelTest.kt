@@ -1,6 +1,7 @@
 package com.smartcart.app.viewmodel
 
 import androidx.arch.core.executor.testing.InstantTaskExecutorRule
+import com.smartcart.app.data.ErrorCode
 import com.smartcart.app.data.auth.AuthRepository
 import com.smartcart.app.data.auth.FakeAuthService
 import com.smartcart.app.data.repository.UserRepository
@@ -84,6 +85,28 @@ class VerifyEmailViewModelTest {
         assertNotNull(profile)
         assertEquals("יסכה נגוסה", profile!!.displayName)
         assertEquals("yiska@test.com", profile.email)
+    }
+
+    /** "מייל שגוי?" (רכיב 4): החשבון עם הכתובת השגויה נמחק, והמסך חוזר להרשמה. */
+    @Test
+    fun wrongEmailDeletesTheUnverifiedAccount() = runBlocking {
+        val vm = viewModel()
+        vm.onWrongEmail()
+        assertTrue(state(vm).backToSignUp)
+        assertFalse(service.hasAccount("yiska@test.com"))
+        // הכתובת פנויה שוב: אפשר להירשם איתה מחדש
+        assertTrue(auth.signUp("יסכה נגוסה", "yiska@test.com", "12345678").isSuccess)
+    }
+
+    /** חשבון שכבר אומת לא נמחק דרך "מייל שגוי?" (מוחקים חשבון מאומת רק במסך 18). */
+    @Test
+    fun aVerifiedAccountIsNotDeleted() {
+        service.verifyEmail("yiska@test.com")
+        val vm = viewModel()
+        vm.onWrongEmail()
+        assertEquals(ErrorCode.ALREADY_VERIFIED, state(vm).error)
+        assertFalse(state(vm).backToSignUp)
+        assertTrue(service.hasAccount("yiska@test.com"))
     }
 
     /** השליחה החוזרת זמינה רק 60 שניות אחרי השליחה הקודמת (רכיב 3). */

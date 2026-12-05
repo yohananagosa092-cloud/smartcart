@@ -57,6 +57,16 @@ class FakeAuthService : AuthService {
         accounts[email] = accounts.getValue(email).copy(password = newPassword)
     }
 
+    /** מוחקת את החשבון המחובר ומנתקת אותו. */
+    override suspend fun deleteCurrentUser() {
+        val email = current ?: throw AppException(ErrorCode.NOT_SIGNED_IN)
+        accounts.remove(email)
+        current = null
+    }
+
+    /** האם יש חשבון עם הכתובת הזאת, כדי שהבדיקה תוודא שהחשבון נמחק. */
+    fun hasAccount(email: String) = email in accounts
+
     override fun signOut() {
         current = null
     }

@@ -23,6 +23,8 @@ data class VerifyEmailState(
     val resendAvailableAt: Long = 0L,
     /** true אחרי שהכתובת אומתה והפרופיל קיים. המסך עובר אז למסך 06 (בית). */
     val verified: Boolean = false,
+    /** true אחרי שהחשבון עם הכתובת השגויה נמחק. המסך חוזר אז למסך 01 (הרשמה). */
+    val backToSignUp: Boolean = false,
     /** קוד שגיאה אם הבדיקה או השליחה נכשלו (למשל אין אינטרנט). */
     val error: ErrorCode? = null,
 )
@@ -93,15 +95,29 @@ class VerifyEmailViewModel(
         }
     }
 
+    /**
+     * "מייל שגוי? שני אותו" (רכיב 4): מוחקת את החשבון שעוד לא אומת וחוזרת להרשמה,
+     * שם המשתמשת מקלידה את הכתובת הנכונה.
+     */
+    fun onWrongEmail() {
+        if (current().loading) return
+        _state.value = current().copy(loading = true, error = null)
+        viewModelScope.launch {
+            auth.deleteUnverifiedAccount()
+                .onSuccess { _state.value = current().copy(loading = false, backToSignUp = true) }
+                .onFailure { fail(it) }
+        }
+    }
+
     /** כמה שניות נשארו עד שאפשר לשלוח שוב (0 = אפשר עכשיו). המסך קורא לזה כל שנייה לספירה לאחור. */
     fun secondsUntilResend(): Int {
         val left = current().resendAvailableAt - clock()
         return if (left <= 0) 0 else ((left + 999) / 1000).toInt()
     }
 
-    /** המסך קורא לזה אחרי המעבר למסך הבית, כדי שחזרה אחורה לא תעביר אותו שוב. */
+    /** המסך קורא לזה אחרי המעבר (לבית או להרשמה), כדי שחזרה אחורה לא תעביר אותו שוב. */
     fun onNavigated() {
-        _state.value = current().copy(verified = false)
+        _state.value = current().copy(verified = false, backToSignUp = false)
     }
 
     /** מציגה שגיאה ומפסיקה את מצב הטעינה. */

@@ -56,6 +56,17 @@ class AuthRepository(private val auth: AuthService) {
     /** אימות מחדש לפני מחיקת החשבון (מסך 18). */
     suspend fun confirmPassword(password: String): Result<Unit> = safeCall { auth.reauthenticate(password) }
 
+    /**
+     * "מייל שגוי? שני אותו" (מסך 02, רכיב 4): מוחקת את החשבון שנוצר עם הכתובת השגויה,
+     * כדי שלא יישאר ב-Firebase חשבון שאף אחת לא יכולה לאמת, ושהכתובת לא תיחסם למי שבאמת שייכת לה.
+     * קודם בודקת מול השרת שהכתובת באמת לא אומתה: חשבון מאומת נמחק רק דרך מסך 18 (deleteAccount).
+     * עוד אין לחשבון כזה פרופיל ב-users, כי הפרופיל נוצר רק אחרי האימות.
+     */
+    suspend fun deleteUnverifiedAccount(): Result<Unit> = safeCall {
+        if (auth.reloadEmailVerified()) throw AppException(ErrorCode.ALREADY_VERIFIED)
+        auth.deleteCurrentUser()
+    }
+
     /** התנתקות (מסך 18). */
     fun signOut() = auth.signOut()
 
