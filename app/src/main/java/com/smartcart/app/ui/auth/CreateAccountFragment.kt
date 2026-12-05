@@ -9,7 +9,7 @@ import androidx.navigation.fragment.findNavController
 import com.smartcart.app.R
 import com.smartcart.app.viewmodel.auth.CreateAccountViewModel
 
-/** מסך 02 · הרשמה. שלד: הכותרת מגיעה מה-ViewModel, והכפתורים מנווטים לפי גרף הניווט. */
+/** מסך 01 · הרשמה. שלד: הכותרת מגיעה מה-ViewModel, והכפתורים מנווטים לפי גרף הניווט. */
 class CreateAccountFragment : Fragment(R.layout.fragment_create_account) {
 
     private val viewModel: CreateAccountViewModel by viewModels()
