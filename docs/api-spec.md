@@ -90,6 +90,8 @@
     "totals": { "ramiLevy": 234.50, "chatziHinam": 251.70, "shufersal": 254.90,
                 "yochananof": 256.10, "osherAd": 258.30 },
     "cheapestChain": "ramiLevy",
+    "cheapestChains": ["ramiLevy"],
+    "unavailableChains": [],
     "budgetLeft": { "ramiLevy": 15.50, "chatziHinam": -1.70, "shufersal": -4.90,
                     "yochananof": -6.10, "osherAd": -8.30 },
     "breakdown": {
@@ -109,6 +111,11 @@
 ```
 
 בהשוואה לפי רשימת קניות (`mode = "LIST"`): `budget` ו-`result.budgetLeft` הם `null`.
+
+**שדות שנוספו לתוצאה (משימה 32):**
+- `cheapestChains` — כל הרשתות בסכום המינימלי; כשיש שוויון כולן זולות ביותר, ו-`cheapestChain` היא הראשונה בסדר הקבוע (רמי לוי, שופרסל, יוחננוף, חצי חינם, אושר עד).
+- `unavailableChains` — רשתות שהקליטה שלהן מעולם לא הצליחה (אין `lastSuccessAt` ב-`chains/{id}`). הן לא נספרות בסל המשותף ואין להן סכום; ההשוואה נעשית בין שאר הרשתות.
+- `cheapestChain` הוא `null` כשאין אף פריט בסל המשותף.
 
 **תשובת דמה: שגיאה**
 
