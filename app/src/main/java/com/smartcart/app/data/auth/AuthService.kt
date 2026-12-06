@@ -38,5 +38,8 @@ interface AuthService {
     /** משנה את הסיסמה של המשתמשת המחוברת. צריך לקרוא קודם ל-[reauthenticate]. */
     suspend fun updatePassword(newPassword: String)
 
+    /** מוחקת את החשבון של המשתמשת המחוברת (מסך 02, "מייל שגוי?"). */
+    suspend fun deleteCurrentUser()
+
     fun signOut()
 }

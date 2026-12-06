@@ -22,9 +22,11 @@ import com.smartcart.app.data.source.FirestoreDataSource
 object ServiceLocator {
 
     /**
-     * true = הרשימות והפריטים נשמרים ב-Firestore (משימה 18); כל השאר עדיין מנתוני הדמה.
-     * כבוי עד שכללי האבטחה של shoppingLists ו-items יעלו לפרויקט (משימה 28 של הודיה),
-     * כי בלעדיהם Firestore דוחה כל קריאה וכתיבה. כשהם עולים, משנים כאן ל-true.
+     * true = הפרופיל, הרשימות, הפריטים, קטלוג המוצרים והרשתות מגיעים מ-Firestore (משימות 18, 31);
+     * ההשוואה והשיתוף עדיין מנתוני הדמה.
+     * כבוי עד ששני דברים מוכנים בפרויקט (של הודיה): כללי האבטחה (משימה 28) פרוסים,
+     * כי בלעדיהם Firestore דוחה כל קריאה וכתיבה; ו-ingestPrices רצה ומילאה את products ו-chains,
+     * אחרת החיפוש בקטלוג יחזיר תוצאות ריקות. כשהם מוכנים, משנים כאן ל-true.
      */
     private const val USE_FIRESTORE = false
 

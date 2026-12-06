@@ -27,6 +27,15 @@ class UserRepository(private val dataSource: DataSource) {
         user
     }
 
+    /**
+     * מוודאת שיש פרופיל (users/{uid}) למשתמשת המחוברת, ויוצרת אותו רק אם הוא חסר (אינטגרציה 1).
+     * קוראים לה אחרי אימות הדוא״ל (מסך 02) ובכל התחברות של משתמשת מאומתת (מסך 04):
+     * כך גם מי שאימתה את הכתובת ונכנסה רק אחר כך מקבלת פרופיל, ולא נוצר פרופיל כפול.
+     */
+    suspend fun ensureProfile(displayName: String, email: String): Result<User> = safeCall {
+        dataSource.getUser(dataSource.requireUid()) ?: createProfile(displayName, email).getOrThrow()
+    }
+
     /** שינוי השם במסך 18. */
     suspend fun updateDisplayName(displayName: String): Result<User> = safeCall {
         val user = dataSource.getUser(dataSource.requireUid()) ?: throw AppException(ErrorCode.NOT_SIGNED_IN)

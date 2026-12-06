@@ -68,6 +68,15 @@ class FirebaseAuthService(
         Unit
     }
 
+    /**
+     * מוחקת את החשבון ב-Firebase Authentication. Firebase מאפשר מחיקה רק אחרי התחברות טרייה;
+     * במסך 02 המשתמשת בדיוק נרשמה או התחברה, ולכן זה מתקיים.
+     */
+    override suspend fun deleteCurrentUser() = call {
+        requireUser().delete().await()
+        Unit
+    }
+
     override fun signOut() = auth.signOut()
 
     private fun requireUser(): FirebaseUser = auth.currentUser ?: throw AppException(ErrorCode.NOT_SIGNED_IN)

@@ -3,16 +3,21 @@ package com.smartcart.app.data.source
 import android.util.Log
 import com.google.android.gms.tasks.Task
 import com.google.firebase.Firebase
+import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.FieldPath
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.firestore
+import com.smartcart.app.data.model.Chain
 import com.smartcart.app.data.model.ChainId
 import com.smartcart.app.data.model.ListItem
+import com.smartcart.app.data.model.Product
 import com.smartcart.app.data.model.ShoppingList
+import com.smartcart.app.data.model.User
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -20,7 +25,8 @@ import kotlinx.coroutines.tasks.await
 
 /**
  * מקור נתונים שעובד מול Firestore (משימה 18): הרשימות והפריטים נשמרים באמת ב-Firebase.
- * כל מה שעוד לא מוכן בשרת (מוצרים, השוואה, שיתוף) ממשיך לעבוד מנתוני הדמה, דרך [demo].
+ * מאינטגרציה 1 (משימה 31) גם הפרופיל (users), קטלוג המוצרים (products) והרשתות (chains).
+ * כל מה שעוד לא מוכן בשרת (השוואה, שיתוף) ממשיך לעבוד מנתוני הדמה, דרך [demo].
  */
 class FirestoreDataSource(
     private val demo: DataSource,
@@ -33,6 +39,68 @@ class FirestoreDataSource(
 
     /** המשתמשת המחוברת ב-Firebase Authentication (משימה 12). */
     override fun currentUid(): String? = auth.currentUser?.uid
+
+    // ---------- אינטגרציה 1: משתמשות, קטלוג ורשתות ----------
+
+    /** התיקיות של המשתמשות, המוצרים והרשתות ב-Firestore. */
+    private val users = db.collection("users")
+    private val products = db.collection("products")
+    private val chains = db.collection("chains")
+
+    /** הפרופיל של משתמשת (דף users/{uid}), או null אם עוד לא נוצר. */
+    override suspend fun getUser(uid: String): User? {
+        val doc = users.document(uid).get().await()
+        return doc.data?.let { userFromData(uid, it, ::timestampMillis) }
+    }
+
+    /**
+     * שמירת הפרופיל. בפעם הראשונה (אחרי אימות הדוא״ל) יוצרים את הדף עם כל השדות.
+     * אחר כך משנים רק את השם: כללי האבטחה אוסרים על האפליקציה לשנות email ו-comparisonCount.
+     */
+    override suspend fun saveUser(user: User) {
+        val doc = users.document(user.uid)
+        if (doc.get().await().exists()) {
+            doc.update("displayName", user.displayName).logIfFailed("updateUser")
+        } else {
+            doc.set(newUserData(user, FieldValue.serverTimestamp())).logIfFailed("createUser")
+        }
+    }
+
+    /**
+     * חיפוש בקטלוג (מסך 09): מוצרים שאחת המילים בשם שלהם מתחילה ב-[prefix].
+     * ingestPrices שומרת בכל מוצר את כל התחיליות של המילים בשם (searchPrefixes),
+     * ולכן מספיק לשאול "איזה מוצרים מכילים את התחילית הזאת".
+     */
+    override suspend fun searchProducts(prefix: String, limit: Int): List<Product> =
+        products.whereArrayContains("searchPrefixes", prefix.lowercase())
+            .limit(limit.toLong())
+            .get()
+            .await()
+            .documents
+            .mapNotNull { doc -> doc.data?.let { productFromData(doc.id, it, ::timestampMillis) } }
+
+    /**
+     * המוצרים לפי ברקודים (להשוואה). Firestore מקבל עד 30 מזהים בשאילתה אחת,
+     * ולכן שואלים בקבוצות של 30. ברקוד שאין לו מוצר בקטלוג פשוט לא חוזר.
+     */
+    override suspend fun getProducts(barcodes: List<String>): List<Product> =
+        barcodes.distinct().chunked(MAX_IDS_PER_QUERY).flatMap { chunk ->
+            products.whereIn(FieldPath.documentId(), chunk)
+                .get()
+                .await()
+                .documents
+                .mapNotNull { doc -> doc.data?.let { productFromData(doc.id, it, ::timestampMillis) } }
+        }
+
+    /** חמש הרשתות ומצב קליטת המחירים האחרונה שלהן (מסכים 12, 16). */
+    override suspend fun getChains(): List<Chain> =
+        chains.get()
+            .await()
+            .documents
+            .mapNotNull { doc -> doc.data?.let { chainFromData(doc.id, it, ::timestampMillis) } }
+
+    /** תאריך מ-Firestore (Timestamp) ← מילישניות. ערך שאינו תאריך מחזיר null. */
+    private fun timestampMillis(value: Any?): Long? = (value as? Timestamp)?.toDate()?.time
 
     // ---------- שלב 2: קריאת רשימות ----------
 
@@ -233,5 +301,8 @@ class FirestoreDataSource(
 
     private companion object {
         const val TAG = "FirestoreDataSource"
+
+        /** המספר המרבי של מזהים בשאילתת whereIn אחת ב-Firestore. */
+        const val MAX_IDS_PER_QUERY = 30
     }
 }
