@@ -50,8 +50,8 @@ ingestionRuns/{runId}
 | `name` | string | אפליקציה (בעלת הרשימה) | 1–40 תווים |
 | `ownerUid` | string | אפליקציה ביצירה בלבד | אינו ניתן לשינוי |
 | `memberUids` | string[] | אפליקציה ביצירה (`[ownerUid]`); אחר כך פונקציות בלבד | כולל את בעלת הרשימה |
-| `lastBudget` | number \| null | אפליקציה (בעלת הרשימה) | מספר שלם 1–10,000; התקציב האחרון שנעשה בו שימוש בהשוואה; `null` = אין |
-| `inviteToken` | string \| null | אפליקציה / פונקציות | האסימון של מסמך `inviteLinks` הפעיל של הרשימה |
+| `lastBudget` | number \| null | `compareBasket` בלבד | מספר שלם 1–10,000; התקציב האחרון שנעשה בו שימוש בהשוואה; `null` = אין; `null` ביצירה |
+| `inviteToken` | string \| null | פונקציות בלבד | האסימון של מסמך `inviteLinks` הפעיל של הרשימה; `null` ביצירה |
 | `itemCount` | number | `onItemWritten` | 0 ביצירה |
 | `createdAt` | Timestamp | אפליקציה | |
 | `updatedAt` | Timestamp | אפליקציה, `onItemWritten` | משמש למיון (אינדקסים) |
