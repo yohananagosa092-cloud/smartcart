@@ -176,7 +176,12 @@ export interface ComparisonResult {
   commonItems: number;
   missingItems: MissingItem[];
   totals: Partial<Record<ChainId, number>>;
-  cheapestChain: ChainId;
+  /** La moins chère (la première en cas d'égalité) ; null s'il n'y a aucun article dans le panier commun. */
+  cheapestChain: ChainId | null;
+  /** Toutes les enseignes au total minimal : en cas d'égalité, toutes sont « les moins chères ». */
+  cheapestChains: ChainId[];
+  /** Enseignes sans prix (collecte échouée) : exclues du panier commun et des totaux. */
+  unavailableChains: ChainId[];
   /** Per chain: budget - total (negative = over budget). null when mode is LIST. */
   budgetLeft: Partial<Record<ChainId, number>> | null;
   breakdown: Partial<Record<ChainId, ChainBreakdown>>;

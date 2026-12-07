@@ -13,6 +13,9 @@ setGlobalOptions({maxInstances: 10, region: "europe-west1"});
 export {onListCreated} from "./sharing/onListCreated";
 export {onItemWritten} from "./lists/onItemWritten";
 
+// Tâche 32 : comparaison du panier (callable). Voir docs/api-spec.md.
+export {compareBasket} from "./compare/compareBasketFunction";
+
 // Tâche 25 : collecte quotidienne des prix des cinq enseignes (06:00, heure de Jérusalem).
 // Remplace ingestRamiLevyDaily (tâche 16). Les enseignes sont traitées l'une après l'autre ;
 // une enseigne qui échoue n'arrête pas les autres. Le détail de chaque exécution est
