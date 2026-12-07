@@ -16,6 +16,7 @@ import com.smartcart.app.data.model.Product
 import com.smartcart.app.data.model.Role
 import com.smartcart.app.data.model.ShoppingList
 import com.smartcart.app.data.model.User
+import com.smartcart.app.data.repository.ProductRepository
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -48,6 +49,13 @@ class FakeDataSource(
     private val comparisons = mutableMapOf<String, Comparison>()
     private val products: Map<String, Product>
     private val chains: List<Chain>
+
+    /**
+     * מונה שינויים (משימה 21): כל כתיבה מגדילה אותו (notifyChanged), וכל מי שמאזין מקבל את המצב החדש.
+     * כך נתוני הדמה מתנהגים כמו Firestore, שמודיע על כל שינוי.
+     * חייב להיות מוגדר לפני ה-init: ב-Kotlin השדות נוצרים לפי הסדר בקובץ, ו-seedDemo כבר משתמש בו.
+     */
+    private val changes = MutableStateFlow(0)
 
     init {
         val now = now()
@@ -130,12 +138,6 @@ class FakeDataSource(
 
     // ---------- משימה 21: סנכרון בזמן אמת ----------
 
-    /**
-     * מונה שינויים: כל כתיבה מגדילה אותו (notifyChanged), וכל מי שמאזין מקבל את המצב החדש.
-     * כך נתוני הדמה מתנהגים כמו Firestore, שמודיע על כל שינוי.
-     */
-    private val changes = MutableStateFlow(0)
-
     private fun notifyChanged() = changes.update { it + 1 }
 
     override fun observeList(listId: String): Flow<ShoppingList?> =
@@ -156,7 +158,8 @@ class FakeDataSource(
     override suspend fun searchProducts(prefix: String, limit: Int): List<Product> {
         network()
         return products.values
-            .filter { product -> product.name.lowercase().split(" ").any { it.startsWith(prefix) } }
+            // מפרקים את השם למילים כמו ingestPrices, כדי שהדמה יתנהג כמו הקטלוג האמיתי
+            .filter { product -> ProductRepository.wordsOf(product.name).any { it.startsWith(prefix) } }
             .take(limit)
     }
 

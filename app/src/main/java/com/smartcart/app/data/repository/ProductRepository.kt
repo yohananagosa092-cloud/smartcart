@@ -9,16 +9,18 @@ import com.smartcart.app.data.source.DataSource
 class ProductRepository(private val dataSource: DataSource) {
 
     /**
-     * חיפוש מוצרים במסך 07. מחפשים לפי המילה הראשונה בקטלוג, ומשאירים רק מוצרים
-     * שכל מילה בחיפוש היא תחילת מילה בשם שלהם.
+     * חיפוש מוצרים במסך 07. שולחים לקטלוג את המילה הארוכה ביותר בחיפוש (היא הכי מדויקת,
+     * והקטלוג מחזיר רק [SEARCH_LIMIT] תוצאות), ומשאירים רק מוצרים שכל מילה בחיפוש
+     * היא תחילת מילה בשם שלהם.
      */
     suspend fun search(query: String): Result<List<Product>> = safeCall {
-        val words = query.trim().lowercase().split(" ").filter { it.isNotEmpty() }
-        if (words.isEmpty() || words.first().length < MIN_QUERY_LENGTH) {
+        val words = wordsOf(query)
+        val longest = words.filter { it.length >= MIN_QUERY_LENGTH }.maxByOrNull { it.length }
+        if (longest == null) {
             emptyList()
         } else {
-            dataSource.searchProducts(words.first(), SEARCH_LIMIT).filter { product ->
-                val nameWords = product.name.lowercase().split(" ")
+            dataSource.searchProducts(longest, SEARCH_LIMIT).filter { product ->
+                val nameWords = wordsOf(product.name)
                 words.all { word -> nameWords.any { it.startsWith(word) } }
             }
         }
@@ -30,5 +32,15 @@ class ProductRepository(private val dataSource: DataSource) {
         /** התחיליות בקטלוג מתחילות באורך 2, ולכן החיפוש מתחיל מ-2 תווים. */
         const val MIN_QUERY_LENGTH = 2
         const val SEARCH_LIMIT = 20
+
+        /** כל תו שאינו אות או ספרה מפריד בין מילים (רווח, מקף, %), כמו ב-searchPrefixes של ingestPrices. */
+        private val WORD_SEPARATORS = Regex("[^\\p{L}\\p{N}]+")
+
+        /**
+         * המילים בטקסט, באותיות קטנות, מפורקות בדיוק כמו בשרת.
+         * לדוגמה "קוקה-קולה 1.5 ל׳" ← קוקה, קולה, 1, 5, ל.
+         */
+        fun wordsOf(text: String): List<String> =
+            text.lowercase().split(WORD_SEPARATORS).filter { it.isNotEmpty() }
     }
 }
