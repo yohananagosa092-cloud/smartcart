@@ -51,6 +51,6 @@ class CacheRepository(
         const val SHOW = 10
 
         /** כמה שומרים בטלפון לכל היותר. */
-        const val KEEP = 20
+        const val KEEP = 10
     }
 }

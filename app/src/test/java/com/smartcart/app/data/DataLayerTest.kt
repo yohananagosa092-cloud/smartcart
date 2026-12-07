@@ -19,7 +19,9 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
+import com.smartcart.app.data.source.requireUid
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** בדיקות לשכבת הנתונים מול מקור הנתונים המדומה. */
@@ -49,6 +51,27 @@ class DataLayerTest {
         assertEquals(1, saved.size)
         assertEquals(2, saved.first().quantity)
         assertEquals(1, lists.getList(list.id).getOrThrow()!!.itemCount)
+    }
+
+    /**
+     * החיפוש מפרק מילים כמו השרת (כל תו שאינו אות או ספרה מפריד),
+     * כך ש-"3% חלב" מוצא את "חלב 3% שומן" גם כשהמילים בסדר אחר ועם סימנים.
+     */
+    @Test
+    fun searchSplitsWordsLikeTheServer() = runBlocking {
+        assertEquals(listOf("קוקה", "קולה", "1", "5"), ProductRepository.wordsOf("קוקה-קולה 1.5"))
+        assertEquals("חלב 3% שומן", products.search("3% חלב").getOrThrow().first().name)
+        assertEquals(emptyList<Any>(), products.search("3%").getOrThrow()) // אין מילה של 2 תווים לפחות
+    }
+
+    /**
+     * נתוני הדמה עם רשימה לדוגמה (כמו באפליקציה) נוצרים בלי לקרוס.
+     * הבאג: מונה השינויים הוגדר אחרי ה-init, ולכן היה ריק כש-seedDemo השתמש בו.
+     */
+    @Test
+    fun theDemoDataSourceStartsWithItsSampleList() = runBlocking {
+        val demo = FakeDataSource(delayMs = 0, seed = true)
+        assertTrue(demo.getListsForMember(demo.requireUid()).isNotEmpty())
     }
 
     @Test
