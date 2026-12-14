@@ -9,7 +9,7 @@
  * שלושה סוגי תרחישים, כמו שכתוב בתוכנית העבודה:
  * 1. פריט שחסר ברשת אחת (תרחישים 1–3).
  * 2. פריט שחסר בכמה רשתות (תרחישים 4–7).
- * 3. מוצר שהוסר מקובץ המחירים של הרשת (תרחישים 8–10).
+ * 3. מוצר שהוסר מקובץ המחירים של הרשת (תרחישים 8–10), ומוצר שחזר אליו (תרחיש 11, נוסף).
  *
  * הבדיקות רצות על הפונקציות של הודיה בלי Firestore ובלי אמולטור:
  * - computeComparison (משימה 32): החישוב של compareBasket.
@@ -201,5 +201,29 @@ describe("משימה 37: מוצר שהוסר מקובץ המחירים של הר
     const r = computeComparison([MILK_2, BREAD_1, gone], CATALOG, ALL_CHAINS, null);
     expect(r.missingItems).toEqual([{barcode: "999", name: "חטיף שהוסר", quantity: 2, foundIn: []}]);
     expect(r.totals).toEqual(MILK_BREAD_TOTALS);
+  });
+
+  // תרחיש 11 (נוסף, הרעיון של יסכה): הכיוון ההפוך של תרחיש 9.
+  // אושר עד החזירה את הפסטה לקובץ שלה, במחיר 4.10.
+  // הקליטה מזהה אותה כמוצר שנוסף, וכותבת לה שוב מחיר.
+  // בהשוואה הבאה הפסטה חוזרת לסל המשותף, ונספרת שוב בכל הרשתות.
+  // באגורות, באושר עד: 2270 + 410 = 2680
+  test("מוצר שחזר לקובץ של רשת חוזר מהפריטים החסרים לסל המשותף", () => {
+    // הקליטה: אתמול היה באושר עד רק חלב, והיום יש גם פסטה
+    const previous = new Map([[BARCODE.milk, 7.0]]);
+    const diff = diffPrices([parsed(BARCODE.milk, 7.0), parsed(BARCODE.pasta, 4.1)], previous);
+    expect(diff.added.map((item) => item.barcode)).toEqual([BARCODE.pasta]);
+
+    // ההשוואה: לפני החזרה הפסטה חסרה (כמו בתרחיש 1)
+    const r1 = computeComparison([MILK_2, BREAD_1, PASTA_1], CATALOG, ALL_CHAINS, null);
+    expect(r1.missingItems.map((missing) => missing.name)).toEqual(["פסטה"]);
+
+    // אחרי החזרה: לפסטה יש שוב מחיר באושר עד
+    const back: CatalogPrices = new Map(CATALOG);
+    back.set(BARCODE.pasta, {...PASTA, osherAd: 4.1});
+    const r2 = computeComparison([MILK_2, BREAD_1, PASTA_1], back, ALL_CHAINS, null);
+    expect(r2.missingItems).toEqual([]);
+    expect(r2.commonItems).toBe(3);
+    expect(r2.totals.osherAd).toBe(26.8);
   });
 });
