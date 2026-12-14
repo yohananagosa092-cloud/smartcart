@@ -87,7 +87,10 @@ class ComparisonTypeViewModel(
     /** לחיצה על אחד הסכומים הנפוצים (רכיב 3): ממלאת את שדה התקציב בסכום הזה. */
     fun chooseQuickAmount(amount: Int) = update(current().copy(budgetText = amount.toString()))
 
-    /** "התחילי השוואה": יוצרת מסמך השוואה וקוראת ל-compareBasket (דרך ComparisonRepository). */
+    /**
+     * "התחילי השוואה": יוצרת מסמך השוואה ועוברת למסך 12.
+     * משימה 40: את compareBasket מסך 12 קורא, אחרי שהוא כבר מאזין לשלבים.
+     */
     fun start() {
         val id = listId ?: return
         val s = current()
@@ -95,7 +98,7 @@ class ComparisonTypeViewModel(
         _state.value = s.copy(loading = true, error = null)
         viewModelScope.launch {
             val budget = if (s.mode == ComparisonMode.BUDGET) s.budgetText.toIntOrNull() else null
-            comparisons.startComparison(id, s.mode, budget)
+            comparisons.createComparison(id, s.mode, budget)
                 .onSuccess { comparisonId -> _state.value = current().copy(loading = false, comparisonId = comparisonId) }
                 .onFailure { e ->
                     val code = (e as? AppException)?.code

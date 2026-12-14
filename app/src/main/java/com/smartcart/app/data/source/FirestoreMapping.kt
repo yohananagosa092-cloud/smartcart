@@ -3,7 +3,12 @@ package com.smartcart.app.data.source
 import com.smartcart.app.data.model.Chain
 import com.smartcart.app.data.model.ChainId
 import com.smartcart.app.data.model.ChainPrice
+import com.smartcart.app.data.model.Comparison
+import com.smartcart.app.data.model.ComparisonMode
+import com.smartcart.app.data.model.ComparisonResult
+import com.smartcart.app.data.model.ComparisonStatus
 import com.smartcart.app.data.model.IngestStatus
+import com.smartcart.app.data.model.MissingItem
 import com.smartcart.app.data.model.Product
 import com.smartcart.app.data.model.User
 
@@ -66,3 +71,53 @@ fun chainFromData(chainId: String, data: Map<String, Any?>, toMillis: (Any?) -> 
         itemCount = (data["itemCount"] as? Number)?.toInt() ?: 0,
     )
 }
+
+/**
+ * משימה 40: דף comparisons/{id} ← השוואה. דף בלי רשימה או מצב מחזיר null.
+ * את התוצאה (result) השרת כותב רק בסוף החישוב, ולכן עד אז היא null.
+ */
+fun comparisonFromData(id: String, data: Map<String, Any?>, toMillis: (Any?) -> Long?): Comparison? {
+    val listId = data["listId"] as? String ?: return null
+    val status = (data["status"] as? String)
+        ?.let { s -> ComparisonStatus.entries.firstOrNull { it.name == s } } ?: return null
+    return Comparison(
+        id = id,
+        listId = listId,
+        requestedBy = data["requestedBy"] as? String ?: "",
+        mode = if (data["mode"] == "BUDGET") ComparisonMode.BUDGET else ComparisonMode.LIST,
+        budget = (data["budget"] as? Number)?.toInt(),
+        status = status,
+        step = (data["step"] as? Number)?.toInt() ?: 0, // השלב שמסך 12 מציג
+        result = (data["result"] as? Map<*, *>)?.let { resultFromData(it, toMillis) },
+        computeTimeMs = (data["computeTimeMs"] as? Number)?.toLong(),
+        createdAt = toMillis(data["createdAt"]) ?: 0L,
+    )
+}
+
+/** השדה result בדף ההשוואה ← תוצאת ההשוואה (מסך 13). */
+private fun resultFromData(data: Map<*, *>, toMillis: (Any?) -> Long?): ComparisonResult = ComparisonResult(
+    commonItems = (data["commonItems"] as? Number)?.toInt() ?: 0,
+    missingItems = (data["missingItems"] as? List<*>).orEmpty().mapNotNull { missingItemFromData(it) },
+    totals = chainMap(data["totals"]) { (it as? Number)?.toDouble() },
+    cheapestChain = (data["cheapestChain"] as? String)?.let { ChainId.fromId(it) },
+    budgetLeft = data["budgetLeft"]?.let { left -> chainMap(left) { (it as? Number)?.toDouble() } },
+    pricesUpdatedAt = chainMap(data["pricesUpdatedAt"]) { toMillis(it) },
+)
+
+/** פריט חסר מתוך התוצאה: ברקוד, שם, כמות, והרשתות שבהן הוא כן נמכר. */
+private fun missingItemFromData(value: Any?): MissingItem? {
+    val fields = value as? Map<*, *> ?: return null
+    return MissingItem(
+        barcode = fields["barcode"] as? String ?: return null,
+        name = fields["name"] as? String ?: "",
+        quantity = (fields["quantity"] as? Number)?.toInt() ?: 1,
+        foundIn = (fields["foundIn"] as? List<*>).orEmpty().mapNotNull { (it as? String)?.let(ChainId::fromId) },
+    )
+}
+
+/** מפה של רשת ← ערך (למשל הסכום בכל רשת). רשת לא מוכרת או ערך ריק לא נכנסים. */
+private fun <T> chainMap(value: Any?, convert: (Any?) -> T?): Map<ChainId, T> =
+    (value as? Map<*, *>).orEmpty().mapNotNull { (key, v) ->
+        val chain = (key as? String)?.let { ChainId.fromId(it) } ?: return@mapNotNull null
+        convert(v)?.let { chain to it }
+    }.toMap()

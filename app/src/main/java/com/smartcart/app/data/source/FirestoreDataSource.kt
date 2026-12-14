@@ -12,8 +12,16 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.firestore
+import com.google.firebase.functions.FirebaseFunctions
+import com.google.firebase.functions.FirebaseFunctionsException
+import com.google.firebase.functions.functions
+import com.smartcart.app.data.AppException
+import com.smartcart.app.data.ErrorCode
 import com.smartcart.app.data.model.Chain
 import com.smartcart.app.data.model.ChainId
+import com.smartcart.app.data.model.Comparison
+import com.smartcart.app.data.model.ComparisonMode
+import com.smartcart.app.data.model.ComparisonStatus
 import com.smartcart.app.data.model.ListItem
 import com.smartcart.app.data.model.Product
 import com.smartcart.app.data.model.ShoppingList
@@ -32,6 +40,8 @@ class FirestoreDataSource(
     private val demo: DataSource,
     private val db: FirebaseFirestore = Firebase.firestore,
     private val auth: FirebaseAuth = Firebase.auth,
+    /** משימה 40: הפונקציות בשרת. הן רצות באזור europe-west1 (בלגיה), כמו שהוגדר בשרת. */
+    private val functions: FirebaseFunctions = Firebase.functions("europe-west1"),
 ) : DataSource by demo {
 
     /** התיקייה של כל הרשימות ב-Firestore. */
@@ -245,6 +255,86 @@ class FirestoreDataSource(
                 trySend(snapshot?.documents?.mapNotNull { it.toListItem() }.orEmpty()) // 3. הרשימה החדשה נשלחת לצינור
             }
         awaitClose { registration.remove() } // 4. כשהמסך נסגר מפסיקים להאזין
+    }
+
+    // ---------- משימה 40: השוואה אמיתית מול השרת ----------
+
+    /** התיקייה של ההשוואות ב-Firestore. */
+    private val comparisons = db.collection("comparisons")
+
+    /**
+     * יוצרת מסמך השוואה חדש במצב "ממתינה" ומחזירה את המזהה שלו.
+     * הפונקציה בשרת קוראת את המסמך הזה, ולכן כאן מחכים שהוא באמת יגיע לשרת.
+     */
+    override suspend fun createComparison(
+        listId: String,
+        requestedBy: String,
+        mode: ComparisonMode,
+        budget: Int?,
+    ): String {
+        val doc = comparisons.document() // 1. דף חדש בתיקייה comparisons, עם מזהה אקראי
+        doc.set( // 2. כותבים בדף את פרטי הבקשה
+            mapOf(
+                "listId" to listId,                          // איזו רשימה משווים
+                "requestedBy" to requestedBy,                // מי ביקשה
+                "mode" to mode.name,                         // לפי רשימה או לפי תקציב
+                "budget" to budget,                          // התקציב, או ריק בהשוואה לפי רשימה
+                "status" to "PENDING",                       // ממתינה: השרת עוד לא התחיל
+                "step" to 0,                                 // עוד אין שלב
+                "result" to null,                            // עוד אין תוצאה
+                "error" to null,
+                "computeTimeMs" to null,
+                "createdAt" to FieldValue.serverTimestamp(),
+            ),
+        ).await() // 3. מחכים לשרת: בלי המסמך השרת לא יכול לחשב
+        return doc.id // 4. המזהה, כדי לקרוא לשרת ולהאזין לשלבים
+    }
+
+    /**
+     * קוראת לפונקציה compareBasket בשרת: "תחשבי את ההשוואה הזאת".
+     * מחזירה DONE כשהחישוב הסתיים. אם השרת מסרב, נזרקת שגיאה עם הסיבה שלו.
+     */
+    override suspend fun compareBasket(listId: String, comparisonId: String): ComparisonStatus {
+        try {
+            functions.getHttpsCallable("compareBasket") // 1. "הטלפון" לפונקציה בשרת
+                .call(mapOf("listId" to listId, "comparisonId" to comparisonId)) // 2. שולחים איזו רשימה ואיזה טופס
+                .await() // 3. מחכים עד שהשרת מסיים לחשב
+            return ComparisonStatus.DONE
+        } catch (e: FirebaseFunctionsException) {
+            throw e.toAppException() // 4. השרת סירב: מתרגמים את הסיבה שלו לקוד שהמסכים מכירים
+        }
+    }
+
+    /** השוואה אחת לפי המזהה שלה (מסך 13), או null אם היא לא קיימת. */
+    override suspend fun getComparison(comparisonId: String): Comparison? {
+        val doc = comparisons.document(comparisonId).get().await()
+        return doc.data?.let { comparisonFromData(doc.id, it, ::timestampMillis) }
+    }
+
+    /**
+     * מאזינה למסמך ההשוואה (מסך 12): בכל פעם שהשרת מקדם שלב (1, 2, 3, 4),
+     * ובסוף כשהוא כותב "הסתיים" או "נכשל", הגרסה החדשה נשלחת לצינור.
+     */
+    override fun observeComparison(comparisonId: String): Flow<Comparison?> = callbackFlow { // 1. "צינור" של עדכונים
+        val registration = comparisons.document(comparisonId)
+            .addSnapshotListener { snapshot, error -> // 2. "תודיעי לי על כל שינוי בטופס הזה"
+                if (error != null) {
+                    close(error)
+                    return@addSnapshotListener
+                }
+                trySend(snapshot?.data?.let { comparisonFromData(snapshot.id, it, ::timestampMillis) }) // 3. המצב החדש נשלח לצינור
+            }
+        awaitClose { registration.remove() } // 4. כשהמסך נסגר מפסיקים להאזין
+    }
+
+    /**
+     * השרת שולח את סיבת הסירוב בשדה reason, למשל LIST_EMPTY (רשימה ריקה).
+     * סיבה שהאפליקציה מכירה הופכת לקוד שגיאה שלנו; אחרת השגיאה המקורית נשארת.
+     */
+    private fun FirebaseFunctionsException.toAppException(): Exception {
+        val reason = (details as? Map<*, *>)?.get("reason") as? String
+        val code = ErrorCode.entries.firstOrNull { it.name == reason }
+        return if (code != null) AppException(code) else this
     }
 
     /**

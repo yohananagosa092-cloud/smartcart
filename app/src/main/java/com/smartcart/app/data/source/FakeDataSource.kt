@@ -144,6 +144,10 @@ class FakeDataSource(
     override fun observeItems(listId: String): Flow<List<ListItem>> =
         changes.map { items[listId]?.values?.sortedBy { it.addedAt }.orEmpty() }.distinctUntilChanged()
 
+    /** משימה 40: ההשוואה, ושוב בכל שינוי בה (למשל מעבר לשלב חדש). */
+    override fun observeComparison(comparisonId: String): Flow<Comparison?> =
+        changes.map { comparisons[comparisonId] }.distinctUntilChanged()
+
     // ---------- members ----------
 
     override suspend fun getMembers(listId: String): List<Member> {
@@ -218,6 +222,7 @@ class FakeDataSource(
             throw AppException(ErrorCode.NOT_MEMBER)
         }
         comparisons[comparisonId] = comparison.copy(status = ComparisonStatus.RUNNING, step = 1)
+        notifyChanged() // משימה 40: מי שמאזינה להשוואה רואה שהחישוב התחיל
         network()
 
         val listItems = items[listId]?.values?.toList().orEmpty()

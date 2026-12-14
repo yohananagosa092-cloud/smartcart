@@ -75,6 +75,9 @@ interface DataSource {
     ): String
     suspend fun getComparison(comparisonId: String): Comparison?
 
+    /** משימה 40: ההשוואה, ואחר כך גרסה חדשה בכל פעם שהשרת מקדם שלב (מסך 12). */
+    fun observeComparison(comparisonId: String): Flow<Comparison?> = flow { emit(getComparison(comparisonId)) }
+
     // ---------- inviteLinks ----------
     suspend fun getInviteLink(token: String): InviteLink?
 
