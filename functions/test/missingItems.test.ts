@@ -9,7 +9,7 @@
  * שלושה סוגי תרחישים, כמו שכתוב בתוכנית העבודה:
  * 1. פריט שחסר ברשת אחת (תרחישים 1–3).
  * 2. פריט שחסר בכמה רשתות (תרחישים 4–7).
- * 3. מוצר שהוסר מקובץ המחירים של הרשת (תרחישים 8–10), ומוצר שחזר אליו (תרחיש 11, נוסף).
+ * 3. מוצר שהוסר מקובץ המחירים של הרשת (תרחישים 8–10), ומוצר שחזר אליו (תרחישים 11–12, נוספו).
  *
  * הבדיקות רצות על הפונקציות של הודיה בלי Firestore ובלי אמולטור:
  * - computeComparison (משימה 32): החישוב של compareBasket.
@@ -225,5 +225,32 @@ describe("משימה 37: מוצר שהוסר מקובץ המחירים של הר
     expect(r2.missingItems).toEqual([]);
     expect(r2.commonItems).toBe(3);
     expect(r2.totals.osherAd).toBe(26.8);
+  });
+
+  // תרחיש 12 (נוסף, הרעיון של יסכה): הכיוון ההפוך של תרחיש 10.
+  // החטיף נמחק מהקטלוג, כי אף רשת לא מכרה אותו.
+  // עכשיו כל חמש הרשתות החזירו אותו לקובץ, במחיר 5.00.
+  // הקליטה של כל רשת מזהה אותו כמוצר שנוסף, ויוצרת אותו מחדש בקטלוג.
+  // החטיף נשאר ברשימה של המשתמשת כל הזמן, ולכן בהשוואה הבאה הוא חוזר לסל המשותף.
+  // באגורות, ברמי לוי: 2230 + 500 × 2 = 3230
+  test("מוצר שנמחק מהקטלוג וחזר לרשתות חוזר לסל המשותף", () => {
+    const snack = {barcode: "999", name: "חטיף שחזר", quantity: 2};
+
+    // הקליטה: לרשת לא היה החטיף בפעם הקודמת, ועכשיו הוא בקובץ
+    const previous = new Map([[BARCODE.milk, 7.0]]);
+    const diff = diffPrices([parsed(BARCODE.milk, 7.0), parsed("999", 5.0)], previous);
+    expect(diff.added.map((item) => item.barcode)).toEqual(["999"]);
+
+    // לפני: החטיף לא בקטלוג, ולכן הוא חסר בלי אף רשת (כמו בתרחיש 10)
+    const r1 = computeComparison([MILK_2, BREAD_1, snack], CATALOG, ALL_CHAINS, null);
+    expect(r1.missingItems).toEqual([{...snack, foundIn: []}]);
+
+    // אחרי: החטיף חזר לקטלוג, עם מחיר בכל חמש הרשתות
+    const back: CatalogPrices = new Map(CATALOG);
+    back.set("999", {ramiLevy: 5.0, shufersal: 5.0, yochananof: 5.0, chatziHinam: 5.0, osherAd: 5.0});
+    const r2 = computeComparison([MILK_2, BREAD_1, snack], back, ALL_CHAINS, null);
+    expect(r2.missingItems).toEqual([]);
+    expect(r2.commonItems).toBe(3);
+    expect(r2.totals.ramiLevy).toBe(32.3);
   });
 });
