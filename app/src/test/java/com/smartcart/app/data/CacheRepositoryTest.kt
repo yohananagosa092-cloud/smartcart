@@ -70,7 +70,7 @@ class CacheRepositoryTest {
     fun onlyTheLatestProductsAreKept() = runBlocking {
         (1..25).forEach { cache.rememberProduct(product(it)).getOrThrow() }
 
-        assertEquals(CacheRepository.KEEP, dao.products.value.size) // נשארו 20 בטלפון
+        assertEquals(CacheRepository.KEEP, dao.products.value.size) // נשארו 10 בטלפון
         val shown = cache.recentProducts().first()
         assertEquals(CacheRepository.SHOW, shown.size) // מוצגים 10
         assertEquals("barcode25", shown.first().barcode) // האחרון שנוסף ראשון

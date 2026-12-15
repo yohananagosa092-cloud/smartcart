@@ -17,18 +17,17 @@ import com.smartcart.app.data.source.FirestoreDataSource
 
 /**
  * המקום היחיד שבו נבחר מקור הנתונים, ומכאן ה-ViewModels מקבלים את ה-Repositories.
- * כרגע זה מקור הנתונים המדומה. כשהחיבור ל-Firebase יהיה מוכן, מחליפים כאן שורה אחת.
+ * המתג [USE_FIRESTORE] בוחר בין Firestore לבין מקור הנתונים המדומה, בשורה אחת.
  */
 object ServiceLocator {
 
     /**
      * true = הפרופיל, הרשימות, הפריטים, קטלוג המוצרים והרשתות מגיעים מ-Firestore (משימות 18, 31);
      * ההשוואה והשיתוף עדיין מנתוני הדמה.
-     * כבוי עד ששני דברים מוכנים בפרויקט (של הודיה): כללי האבטחה (משימה 28) פרוסים,
-     * כי בלעדיהם Firestore דוחה כל קריאה וכתיבה; ו-ingestPrices רצה ומילאה את products ו-chains,
-     * אחרת החיפוש בקטלוג יחזיר תוצאות ריקות. כשהם מוכנים, משנים כאן ל-true.
+     * הודלק באינטגרציה 1 (07.12.2026): כללי האבטחה (משימה 28) פרוסים מ-06.12,
+     * ו-ingestPrices כבר מילאה את products ו-chains. false = הכל מנתוני הדמה, למשל לעבודה בלי אינטרנט.
      */
-    private const val USE_FIRESTORE = false
+    private const val USE_FIRESTORE = true
 
     private val dataSource: DataSource by lazy {
         if (USE_FIRESTORE) FirestoreDataSource(demo = FakeDataSource()) else FakeDataSource()

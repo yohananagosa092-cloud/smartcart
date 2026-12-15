@@ -21,7 +21,7 @@ class AuthRepository(private val auth: AuthService) {
         val name = displayName.trim()
         if (name.length !in 2..40) throw AppException(ErrorCode.INVALID_NAME)
         val user = auth.signUp(name, validEmail(email), validNewPassword(password))
-        // החשבון כבר נוצר; אם שליחת הקישור נכשלה, אפשר לשלוח שוב ממסך 03
+        // החשבון כבר נוצר; אם שליחת הקישור נכשלה, אפשר לשלוח שוב ממסך 02
         safeCall { auth.sendEmailVerification() }
         user
     }
