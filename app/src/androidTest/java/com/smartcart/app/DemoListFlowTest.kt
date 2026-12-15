@@ -163,6 +163,19 @@ class DemoListFlowTest {
                 host.navController.popBackStack(R.id.listEditorFragment, false)
             }
             scenario.await { findViewById<LinearLayout>(R.id.editor_items)?.childCount == 2 }
+            scenario.onActivity { activity ->
+                val row = activity.findViewById<LinearLayout>(R.id.editor_items).getChildAt(1)
+                activity.getSystemService(android.view.inputmethod.InputMethodManager::class.java)
+                    .hideSoftInputFromWindow(row.windowToken, 0)
+                row.post { row.requestRectangleOnScreen(android.graphics.Rect(0, 0, row.width, row.height), true) }
+            }
+            scenario.await {
+                val row = findViewById<LinearLayout>(R.id.editor_items)?.getChildAt(1)
+                val rect = android.graphics.Rect()
+                row != null && row.isLaidOut && row.getGlobalVisibleRect(rect) &&
+                    rect.height() == row.height && rect.width() == row.width && row.width > 0
+            }
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
             scenario.swipeSecondRow()
             scenario.await {
                 val entries = findViewById<LinearLayout>(R.id.editor_items)
