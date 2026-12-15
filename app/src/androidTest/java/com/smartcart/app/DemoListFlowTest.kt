@@ -158,6 +158,10 @@ class DemoListFlowTest {
                 host.navController.currentDestination?.id == R.id.resultsFragment &&
                     host.navController.currentBackStackEntry?.arguments?.getString("comparisonId") != null
             }
+            scenario.await {
+                val content = findViewById<LinearLayout>(R.id.flow_content)
+                content != null && content.childCount >= 4
+            }
             scenario.onActivity {
                 val host = it.supportFragmentManager.findFragmentById(R.id.nav_host_fragment) as NavHostFragment
                 host.navController.popBackStack(R.id.listEditorFragment, false)

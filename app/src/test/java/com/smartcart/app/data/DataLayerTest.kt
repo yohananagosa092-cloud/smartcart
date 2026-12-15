@@ -34,6 +34,30 @@ class DataLayerTest {
     private val comparisons = ComparisonRepository(source)
     private val sharing = SharingRepository(source)
 
+    @Test
+    fun myListsFiltersByNameSharingAndComparison() = runBlocking {
+        val screen = com.smartcart.app.viewmodel.lists.MyListsViewModel(lists)
+        val own = lists.createList("קניות").getOrThrow()
+        val shared = own.copy(id = "2", name = "שבת", memberUids = own.memberUids + "second", lastComparisonId = "c")
+        val rows = listOf(own, shared)
+        assertEquals(listOf(own), screen.filter(rows, "", 1))
+        assertEquals(listOf(shared), screen.filter(rows, " שב ", 2))
+        assertEquals(listOf(shared), screen.filter(rows, "", 3))
+        assertEquals(0, screen.filter(rows, "שבת", 1).size)
+    }
+
+    @Test
+    fun resultsRequireMatchingListAndDoneStatus() = runBlocking {
+        val vm = com.smartcart.app.viewmodel.compare.ResultsViewModel(comparisons)
+        val list = lists.createList("קניות").getOrThrow()
+        items.addProduct(list.id, product("חלב")).getOrThrow()
+        val id = comparisons.createComparison(list.id, ComparisonMode.BUDGET, 100).getOrThrow()
+        assertNull(vm.result(list.id, id))
+        comparisons.runComparison(list.id, id).getOrThrow()
+        assertNull(vm.result("other", id))
+        assertEquals(5, vm.result(list.id, id)?.totals?.size)
+    }
+
     private suspend fun product(query: String) = products.search(query).getOrThrow().first()
 
     private fun errorOf(result: Result<*>) = (result.exceptionOrNull() as AppException).code

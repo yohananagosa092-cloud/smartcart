@@ -255,7 +255,7 @@ class FakeDataSource(
                 lastComparisonId = comparisonId,
                 lastCheapestChain = result.cheapestChain,
                 lastCheapestTotal = result.cheapestChain?.let { result.totals[it] },
-                lastBudget = comparison.budget ?: list.lastBudget,
+                lastBudget = comparison.budget,
             )
         }
         users[uid]?.let { users[uid] = it.copy(comparisonCount = it.comparisonCount + 1) }
