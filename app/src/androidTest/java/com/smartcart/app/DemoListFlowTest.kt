@@ -17,7 +17,8 @@ import com.google.android.material.textfield.TextInputLayout
 import com.smartcart.app.ui.components.QuantitySelectorView
 import java.io.File
 import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeFalse
+import com.smartcart.app.data.ServiceLocator
+import com.smartcart.app.data.source.FakeDataSource
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -67,7 +68,7 @@ class DemoListFlowTest {
 
     @Test
     fun createsListAndAddsCatalogAndFreeItems() {
-        assumeFalse(BuildConfig.USE_FIRESTORE)
+        ServiceLocator.installTestSource(FakeDataSource())
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
                 val host = activity.supportFragmentManager.findFragmentById(R.id.nav_host_fragment) as NavHostFragment
@@ -76,17 +77,10 @@ class DemoListFlowTest {
                 }
             }
             scenario.await { findViewById<TextView>(R.id.home_created)?.text?.isNotBlank() == true }
-            scenario.await { findViewById<View>(R.id.home_invitation)?.visibility == View.VISIBLE }
-            capture("05-home")
-            scenario.click(R.id.home_invitation)
-            scenario.await { findViewById<View>(R.id.invitation_details)?.visibility == View.VISIBLE }
-            capture("17-invitation")
-            scenario.click(R.id.invitation_accept)
-            scenario.await { findViewById<View>(R.id.editor_add)?.isEnabled == true }
-            scenario.onActivity { assertTrue(it.findViewById<View>(R.id.editor_share).visibility == View.GONE) }
-            scenario.click(R.id.list_back)
-            scenario.await { findViewById<TextView>(R.id.home_created)?.text?.isNotBlank() == true }
-            scenario.onActivity { assertTrue(it.findViewById<View>(R.id.home_invitation).visibility == View.GONE) }
+            scenario.click(R.id.home_counts)
+            scenario.await { (findViewById<LinearLayout>(R.id.owned_rows)?.childCount ?: 0) > 0 }
+            scenario.click(R.id.flow_back)
+            scenario.await { findViewById<View>(R.id.btn_to_new_list) != null }
             scenario.click(R.id.btn_to_new_list)
             scenario.await { findViewById<View>(R.id.new_list_create) != null }
             capture("06-new-list")
@@ -145,17 +139,20 @@ class DemoListFlowTest {
             scenario.click(R.id.editor_menu)
             capture("08-menu")
             scenario.click(R.id.editor_budget_action)
-            scenario.await { findViewById<View>(R.id.budget_save)?.isEnabled == true }
-            scenario.setText(R.id.budget_amount, "10001")
-            scenario.click(R.id.budget_save)
-            scenario.await { findViewById<TextInputLayout>(R.id.budget_input)?.error != null }
-            scenario.click(R.id.budget_250)
-            capture("11-budget")
-            scenario.click(R.id.budget_save)
-            scenario.await { findViewById<View>(R.id.editor_budget)?.visibility == View.VISIBLE }
-            scenario.click(R.id.editor_budget)
-            scenario.await { findViewById<EditText>(R.id.budget_amount)?.text?.toString() == "250" }
-            scenario.click(R.id.list_back)
+            scenario.await { findViewById<EditText>(R.id.comparison_amount)?.isShown == true }
+            scenario.setText(R.id.comparison_amount, "10001")
+            scenario.await { findViewById<EditText>(R.id.comparison_amount)?.error != null }
+            scenario.setText(R.id.comparison_amount, "250")
+            scenario.click(R.id.btn_to_comparing)
+            scenario.await {
+                val host = supportFragmentManager.findFragmentById(R.id.nav_host_fragment) as NavHostFragment
+                host.navController.currentDestination?.id == R.id.resultsFragment &&
+                    host.navController.currentBackStackEntry?.arguments?.getString("comparisonId") != null
+            }
+            scenario.onActivity {
+                val host = it.supportFragmentManager.findFragmentById(R.id.nav_host_fragment) as NavHostFragment
+                host.navController.popBackStack(R.id.listEditorFragment, false)
+            }
             scenario.await { findViewById<LinearLayout>(R.id.editor_items)?.childCount == 2 }
             scenario.swipeSecondRow()
             scenario.await {

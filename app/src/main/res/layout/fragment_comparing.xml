@@ -1,32 +1,13 @@
-<?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:padding="24dp"
-    tools:context=".ui.compare.ComparingFragment">
-
-    <TextView
-        android:id="@+id/screen_title"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:textAlignment="viewStart"
-        android:textAppearance="?attr/textAppearanceHeadlineSmall" />
-
-    <TextView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:layout_marginBottom="16dp"
-        android:text="@string/skeleton_note"
-        android:textAlignment="viewStart" />
-
-    <Button
-        android:id="@+id/btn_to_results"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:text="@string/btn_comparing_to_results" />
-
-</LinearLayout>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:layoutDirection="rtl" android:fillViewport="true">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:padding="24dp">
+        <com.google.android.material.button.MaterialButton android:id="@+id/flow_back" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:text="@string/flow_back" style="@style/Widget.SmartCart.Button.Secondary"  />
+        <TextView android:id="@+id/comparing_heading" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:text="@string/comparing_heading" android:textAppearance="@style/TextAppearance.SmartCart.Headline" />
+        <ProgressBar android:id="@+id/step_progress" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" style="?android:attr/progressBarStyleHorizontal" android:max="4" />
+        <TextView android:id="@+id/step_label" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:textAppearance="@style/TextAppearance.SmartCart.TitleMedium" />
+        <TextView android:id="@+id/step_details" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:textAppearance="@style/TextAppearance.SmartCart.Body" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/comparison_retry" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:text="@string/comparison_retry" style="@style/Widget.SmartCart.Button.Primary"  />
+    </LinearLayout>
+</ScrollView>

@@ -101,12 +101,6 @@ class FakeDataSource(
         notifyChanged()
     }
 
-    override suspend fun updateBudget(listId: String, amount: Int) {
-        network()
-        val list = requireOwnedList(listId)
-        lists[listId] = list.copy(lastBudget = amount, updatedAt = now())
-        notifyChanged()
-    }
 
     // ---------- items ----------
 
@@ -161,6 +155,9 @@ class FakeDataSource(
 
     override fun observeItems(listId: String): Flow<List<ListItem>> =
         changes.map { items[listId]?.values?.sortedBy { it.addedAt }.orEmpty() }.distinctUntilChanged()
+
+    override fun observeComparison(comparisonId: String): Flow<Comparison?> =
+        changes.map { comparisons[comparisonId] }.distinctUntilChanged()
 
     // ---------- members ----------
 
@@ -236,6 +233,7 @@ class FakeDataSource(
             throw AppException(ErrorCode.NOT_MEMBER)
         }
         comparisons[comparisonId] = comparison.copy(status = ComparisonStatus.RUNNING, step = 1)
+        notifyChanged()
         network()
 
         val listItems = items[listId]?.values.orEmpty().filter { it.barcode.isNotBlank() }

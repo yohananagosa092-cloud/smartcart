@@ -1,0 +1,21 @@
+// הגדרות TypeScript לבדיקות בלבד (משימה 30). השרת עצמו נבנה לפי tsconfig.json ולא לפי הקובץ הזה.
+{
+  // מתחילים מההגדרות של השרת, ומשנים רק את מה שהבדיקות צריכות
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    // Jest מריץ קוד בפורמט CommonJS, ולכן הבדיקות מתורגמות לפורמט הזה
+    "module": "CommonJS",
+    // הדרך לחפש קבצים ב-import שמתאימה ל-CommonJS
+    "moduleResolution": "node10",
+    // TypeScript 6 מזהיר ש-node10 ייעלם בעתיד; ההגדרה הזו מסתירה את האזהרה בבדיקות
+    "ignoreDeprecations": "6.0",
+    // הבדיקות בתיקייה test, מחוץ ל-src, ולכן נקודת ההתחלה היא כל התיקייה functions
+    "rootDir": ".",
+    // לא יוצרים קבצי JavaScript מהבדיקות; ts-jest מתרגם אותן רק בזמן ההרצה
+    "noEmit": true,
+    // מכירים את המילים של Jest (describe, test, expect) ואת Node.js
+    "types": ["jest", "node"]
+  },
+  // הקבצים שנבדקים: הקוד של השרת והבדיקות
+  "include": ["src", "test"]
+}

@@ -11,12 +11,7 @@ import kotlinx.coroutines.flow.Flow
 /** רשימות הקניות (מסכים 05, 06, 08, 09, 16). */
 class ListRepository(private val dataSource: DataSource) {
 
-    fun isOwner(list: ShoppingList): Boolean = list.ownerUid == dataSource.currentUid()
-
-    suspend fun updateBudget(listId: String, amount: Int): Result<Unit> = safeCall {
-        if (amount !in 1..10_000) throw AppException(ErrorCode.INVALID_BUDGET)
-        dataSource.updateBudget(listId, amount)
-    }
+    fun isOwner(list: ShoppingList) = list.ownerUid == currentUid()
 
     /** כל הרשימות שהמשתמשת משתתפת בהן, מהחדשה לישנה (מסכים 05, 16). */
     suspend fun myLists(): Result<List<ShoppingList>> = safeCall {
@@ -27,6 +22,9 @@ class ListRepository(private val dataSource: DataSource) {
     suspend fun ownedLists(): Result<List<ShoppingList>> = safeCall {
         dataSource.getListsOwnedBy(dataSource.requireUid())
     }
+
+    /** המזהה של המשתמשת המחוברת, או null. מסך 10 משווה אותו ל-ownerUid כדי לדעת אם היא בעלת הרשימה. */
+    fun currentUid(): String? = dataSource.currentUid()
 
     suspend fun getList(listId: String): Result<ShoppingList?> = safeCall { dataSource.getList(listId) }
 

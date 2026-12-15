@@ -61,15 +61,26 @@ class DataLayerTest {
     }
 
     @Test
-    fun budgetsValidateBoundsAndOwnership() = runBlocking {
-        val list = lists.createList("קניות").getOrThrow()
-        assertEquals(ErrorCode.INVALID_BUDGET, errorOf(lists.updateBudget(list.id, 0)))
-        assertEquals(ErrorCode.INVALID_BUDGET, errorOf(lists.updateBudget(list.id, 10_001)))
-        lists.updateBudget(list.id, 10_000).getOrThrow()
-        assertEquals(10_000, lists.getList(list.id).getOrThrow()?.lastBudget)
-        source.signedInUid = "other_user"
-        assertEquals(ErrorCode.NOT_OWNER, errorOf(lists.updateBudget(list.id, 250)))
-        assertEquals(10_000, lists.getList(list.id).getOrThrow()?.lastBudget)
+    fun ensureProfileCreatesOnlyOnce() = runBlocking {
+        val first = users.ensureProfile("דנה", "Dana@Test.com").getOrThrow()
+        assertEquals("dana@test.com", first.email)
+
+        users.updateDisplayName("דנה כהן").getOrThrow()
+        // התחברות נוספת: הפרופיל כבר קיים, אז הוא חוזר כמו שהוא ולא נוצר מחדש
+        assertEquals("דנה כהן", users.ensureProfile("דנה", "dana@test.com").getOrThrow().displayName)
+    }
+
+    @Test
+    fun ownedListsExcludeOtherAccountsAndRejectSignedOutReads() = runBlocking {
+        val screen = com.smartcart.app.viewmodel.lists.MyListsViewModel(lists)
+        val mine = lists.createList("קניות").getOrThrow()
+        val owner = source.signedInUid
+        source.signedInUid = "another_account"
+        lists.createList("פרטי").getOrThrow()
+        source.signedInUid = owner
+        assertEquals(listOf(mine.id), screen.load().getOrThrow().map { it.id })
+        source.signedInUid = null
+        assertEquals(ErrorCode.NOT_SIGNED_IN, errorOf(screen.load()))
     }
 
     @Test

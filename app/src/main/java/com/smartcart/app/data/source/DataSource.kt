@@ -17,8 +17,7 @@ import kotlinx.coroutines.flow.flow
 
 /**
  * מקור הנתונים: כל מה שהאפליקציה קוראת וכותבת ב-Firebase.
- * כרגע יש לו מימוש מדומה ([FakeDataSource]). בהמשך יתווסף מימוש שעובד מול Firestore ופונקציות הענן,
- * וה-Repositories לא ישתנו.
+ * האפליקציה משתמשת ב-Firestore ובפונקציות ענן. מקור נתוני הדמה זמין בבדיקות בלבד.
  * פעולה שנכשלת זורקת AppException עם קוד השגיאה.
  */
 interface DataSource {
@@ -39,7 +38,6 @@ interface DataSource {
     suspend fun getList(listId: String): ShoppingList?
     suspend fun createList(name: String, ownerUid: String): ShoppingList
     suspend fun renameList(listId: String, name: String)
-    suspend fun updateBudget(listId: String, amount: Int)
 
     // ---------- items ----------
     suspend fun getItems(listId: String): List<ListItem>
@@ -85,9 +83,11 @@ interface DataSource {
     suspend fun getComparison(comparisonId: String): Comparison?
 
     // ---------- inviteLinks ----------
+    fun observeComparison(comparisonId: String): Flow<Comparison?> = flow { emit(getComparison(comparisonId)) }
+
     suspend fun getInviteLink(token: String): InviteLink?
-    suspend fun pendingInvitations(): List<InviteLink>
-    suspend fun respondToPendingInvitation(token: String, accept: Boolean): String?
+    suspend fun pendingInvitations(): List<InviteLink> = throw UnsupportedOperationException()
+    suspend fun respondToPendingInvitation(token: String, accept: Boolean): String? = throw UnsupportedOperationException()
 
     // ---------- פונקציות הענן מסוג callable (פרק 14.1) ----------
     suspend fun compareBasket(listId: String, comparisonId: String): ComparisonStatus

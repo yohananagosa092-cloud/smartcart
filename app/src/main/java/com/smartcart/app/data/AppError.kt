@@ -30,7 +30,15 @@ enum class ErrorCode {
     EMAIL_IN_USE,
     /** Firebase חוסם זמנית אחרי ניסיונות כושלים רבים. */
     TOO_MANY_ATTEMPTS,
+    /** הכתובת כבר אומתה, ולכן אי אפשר למחוק את החשבון דרך "מייל שגוי?" (מסך 02). */
+    ALREADY_VERIFIED,
     NETWORK_ERROR,
+
+    // משימה 40: שגיאות של מסך 12 (חישוב ההשוואה)
+    /** השרת סימן את ההשוואה "נכשלה" (FAILED), או שהקריאה אליו נכשלה. */
+    COMPARISON_FAILED,
+    /** עברו 30 שניות ועדיין אין תוצאה. */
+    COMPARISON_TIMEOUT,
 }
 
 /** שגיאה עם קוד מתוך [ErrorCode]. */

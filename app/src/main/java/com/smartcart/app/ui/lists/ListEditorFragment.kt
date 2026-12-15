@@ -109,7 +109,10 @@ class ListEditorFragment : Fragment(R.layout.fragment_list_editor) {
         share.setOnClickListener { navigate(R.id.action_listEditor_to_shareList) }
         members.setOnClickListener { navigate(R.id.action_listEditor_to_members) }
         compare.setOnClickListener { navigate(R.id.action_listEditor_to_comparisonType) }
-        budget.setOnClickListener { navigate(R.id.action_listEditor_to_budget) }
+        fun openBudget() = findNavController().navigate(
+            R.id.action_listEditor_to_comparisonType, bundleOf("listId" to id, "budgetMode" to true),
+        )
+        budget.setOnClickListener { openBudget() }
         menu.setOnClickListener {
             val state = model.state.value ?: return@setOnClickListener
             if (!state.owner || model.failed.value) return@setOnClickListener
@@ -117,7 +120,7 @@ class ListEditorFragment : Fragment(R.layout.fragment_list_editor) {
         }
         view.findViewById<View>(R.id.editor_budget_action).setOnClickListener {
             actions.isVisible = false
-            navigate(R.id.action_listEditor_to_budget)
+            openBudget()
         }
         view.findViewById<View>(R.id.editor_rename_action).setOnClickListener { showListAction(delete = false) }
         view.findViewById<View>(R.id.editor_delete_action).setOnClickListener { showListAction(delete = true) }

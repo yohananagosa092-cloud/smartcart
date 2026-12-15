@@ -1,24 +1,32 @@
 package com.smartcart.app.data.source
 
+import com.smartcart.app.data.model.Member
+import com.smartcart.app.data.model.Role
+import com.smartcart.app.data.model.InviteLink
 import com.google.firebase.Firebase
+import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.FieldPath
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.firestore
 import com.google.firebase.functions.FirebaseFunctions
+import com.google.firebase.functions.FirebaseFunctionsException
+import com.google.firebase.functions.functions
 import com.smartcart.app.data.AppException
 import com.smartcart.app.data.ErrorCode
+import com.smartcart.app.data.model.Chain
 import com.smartcart.app.data.model.ChainId
-import com.smartcart.app.data.model.InviteLink
-import com.smartcart.app.data.model.Product
-import com.smartcart.app.data.model.ChainPrice
-import com.smartcart.app.data.model.Member
-import com.smartcart.app.data.model.Role
+import com.smartcart.app.data.model.Comparison
+import com.smartcart.app.data.model.ComparisonMode
+import com.smartcart.app.data.model.ComparisonStatus
 import com.smartcart.app.data.model.ListItem
+import com.smartcart.app.data.model.Product
 import com.smartcart.app.data.model.ShoppingList
+import com.smartcart.app.data.model.User
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -26,30 +34,24 @@ import kotlinx.coroutines.tasks.await
 
 /**
  * מקור נתונים שעובד מול Firestore (משימה 18): הרשימות והפריטים נשמרים באמת ב-Firebase.
- * הרשימות, הפריטים, המשתתפות והקטלוג נקראים מ-Firestore.
+ * מאינטגרציה 1 (משימה 31) גם הפרופיל (users), קטלוג המוצרים (products) והרשתות (chains).
  */
 class FirestoreDataSource(
-    private val demo: DataSource,
     private val db: FirebaseFirestore = Firebase.firestore,
     private val auth: FirebaseAuth = Firebase.auth,
-) : DataSource by demo {
+    /** משימה 40: הפונקציות בשרת. הן רצות באזור europe-west1 (בלגיה), כמו שהוגדר בשרת. */
+    private val functions: FirebaseFunctions = Firebase.functions("europe-west1"),
+) : DataSource {
 
     /** התיקייה של כל הרשימות ב-Firestore. */
     private val lists = db.collection("shoppingLists")
-    private val products = db.collection("products")
 
+    /** המשתמשת המחוברת ב-Firebase Authentication (משימה 12). */
     override suspend fun deleteList(listId: String): Boolean {
         val response = FirebaseFunctions.getInstance("europe-west1")
             .getHttpsCallable("deleteList").call(mapOf("listId" to listId)).await()
         return (response.data as? Map<*, *>)?.get("deleted") == true
     }
-
-    override suspend fun searchProducts(prefix: String, limit: Int): List<Product> =
-        products.whereArrayContains("searchPrefixes", prefix).limit(limit.toLong())
-            .get().await().documents.mapNotNull { it.toProduct() }
-
-    override suspend fun getProducts(barcodes: List<String>): List<Product> =
-        barcodes.distinct().mapNotNull { products.document(it).get().await().toProduct() }
 
     override suspend fun getMembers(listId: String): List<Member> =
         lists.document(listId).collection("members").get().await().documents.mapNotNull { doc ->
@@ -59,30 +61,115 @@ class FirestoreDataSource(
                 doc.getString("email").orEmpty(), doc.millis("joinedAt"))
         }
 
-    private fun DocumentSnapshot.toProduct(): Product? {
-        val name = getString("name") ?: return null
-        val prices = ChainId.entries.mapNotNull { chain ->
-            val price = getDouble("prices.${chain.id}.price") ?: return@mapNotNull null
-            chain to ChainPrice(price, millis("prices.${chain.id}.updatedAt"))
-        }.toMap()
-        return Product(id, name, getString("brand").orEmpty(),
-            getString("unitDescription").orEmpty(), prices)
+    override suspend fun addCatalogItem(listId: String, item: ListItem): ListItem {
+        val collection = items(listId)
+        // Older releases used random document IDs. Continue updating those rows.
+        val previous = collection.whereEqualTo("barcode", item.barcode).limit(1).get().await()
+        val canonical = collection.document(item.barcode)
+        val target = previous.documents.firstOrNull()?.reference ?: canonical
+        val result = db.runTransaction { transaction ->
+            val previousItem = transaction.get(target).toListItem()
+            val document = if (previousItem == null) canonical else target
+            val existing = if (previousItem == null && target != canonical) {
+                transaction.get(canonical).toListItem()
+            } else previousItem
+            if (existing == null) {
+                transaction.set(canonical, mapOf("barcode" to item.barcode, "name" to item.name, "quantity" to item.quantity,
+                    "note" to item.note, "addedBy" to item.addedBy, "addedAt" to FieldValue.serverTimestamp(),
+                    "updatedAt" to FieldValue.serverTimestamp()))
+                item.copy(id = canonical.id)
+            } else {
+                if (existing.quantity >= 999) return@runTransaction null
+                val updated = existing.copy(quantity = existing.quantity + 1)
+                transaction.update(document, "quantity", updated.quantity, "updatedAt", FieldValue.serverTimestamp())
+                updated
+            }
+        }.await()
+        return result ?: throw AppException(ErrorCode.INVALID_QUANTITY)
     }
 
-    /** המשתמשת המחוברת ב-Firebase Authentication (משימה 12). */
+    override suspend fun updateItemQuantity(listId: String, item: ListItem) {
+        items(listId).document(item.id)
+            .update("quantity", item.quantity, "updatedAt", FieldValue.serverTimestamp()).await()
+    }
+
+    override suspend fun updateItemNote(listId: String, item: ListItem) {
+        items(listId).document(item.id)
+            .update("note", item.note, "updatedAt", FieldValue.serverTimestamp()).await()
+    }
+
+    // These endpoints are not exported by the current server.
+    override suspend fun getInviteLink(token: String): InviteLink? = unavailable()
+    override suspend fun createInviteLink(listId: String): String = unavailable()
+    override suspend fun joinList(token: String): String = unavailable()
+    override suspend fun cancelInviteLink(listId: String): Boolean = unavailable()
+    override suspend fun removeMember(listId: String, memberUid: String): Boolean = unavailable()
+    override suspend fun deleteAccount(): Boolean = unavailable()
+    private fun unavailable(): Nothing = throw UnsupportedOperationException("Endpoint unavailable")
+
     override fun currentUid(): String? = auth.currentUser?.uid
 
-    // The live email invitation collection and callable are pending team integration.
-    override suspend fun pendingInvitations(): List<InviteLink> = emptyList()
+    // ---------- אינטגרציה 1: משתמשות, קטלוג ורשתות ----------
 
-    override suspend fun respondToPendingInvitation(token: String, accept: Boolean): String? =
-        throw AppException(ErrorCode.LINK_NOT_FOUND)
+    /** התיקיות של המשתמשות, המוצרים והרשתות ב-Firestore. */
+    private val users = db.collection("users")
+    private val products = db.collection("products")
+    private val chains = db.collection("chains")
 
-    override suspend fun updateBudget(listId: String, amount: Int) {
-        lists.document(listId).update(
-            mapOf("budget" to amount, "updatedAt" to FieldValue.serverTimestamp()),
-        ).await()
+    /** הפרופיל של משתמשת (דף users/{uid}), או null אם עוד לא נוצר. */
+    override suspend fun getUser(uid: String): User? {
+        val doc = users.document(uid).get().await()
+        return doc.data?.let { userFromData(uid, it, ::timestampMillis) }
     }
+
+    /**
+     * שמירת הפרופיל. בפעם הראשונה (אחרי אימות הדוא״ל) יוצרים את הדף עם כל השדות.
+     * אחר כך משנים רק את השם: כללי האבטחה אוסרים על האפליקציה לשנות email ו-comparisonCount.
+     */
+    override suspend fun saveUser(user: User) {
+        val doc = users.document(user.uid)
+        if (doc.get().await().exists()) {
+            doc.update("displayName", user.displayName).await()
+        } else {
+            doc.set(newUserData(user, FieldValue.serverTimestamp())).await()
+        }
+    }
+
+    /**
+     * חיפוש בקטלוג (מסך 09): מוצרים שאחת המילים בשם שלהם מתחילה ב-[prefix].
+     * ingestPrices שומרת בכל מוצר את כל התחיליות של המילים בשם (searchPrefixes),
+     * ולכן מספיק לשאול "איזה מוצרים מכילים את התחילית הזאת".
+     */
+    override suspend fun searchProducts(prefix: String, limit: Int): List<Product> =
+        products.whereArrayContains("searchPrefixes", prefix.lowercase())
+            .limit(limit.toLong())
+            .get()
+            .await()
+            .documents
+            .mapNotNull { doc -> doc.data?.let { productFromData(doc.id, it, ::timestampMillis) } }
+
+    /**
+     * המוצרים לפי ברקודים (להשוואה). Firestore מקבל עד 30 מזהים בשאילתה אחת,
+     * ולכן שואלים בקבוצות של 30. ברקוד שאין לו מוצר בקטלוג פשוט לא חוזר.
+     */
+    override suspend fun getProducts(barcodes: List<String>): List<Product> =
+        barcodes.distinct().chunked(MAX_IDS_PER_QUERY).flatMap { chunk ->
+            products.whereIn(FieldPath.documentId(), chunk)
+                .get()
+                .await()
+                .documents
+                .mapNotNull { doc -> doc.data?.let { productFromData(doc.id, it, ::timestampMillis) } }
+        }
+
+    /** חמש הרשתות ומצב קליטת המחירים האחרונה שלהן (מסכים 12, 16). */
+    override suspend fun getChains(): List<Chain> =
+        chains.get()
+            .await()
+            .documents
+            .mapNotNull { doc -> doc.data?.let { chainFromData(doc.id, it, ::timestampMillis) } }
+
+    /** תאריך מ-Firestore (Timestamp) ← מילישניות. ערך שאינו תאריך מחזיר null. */
+    private fun timestampMillis(value: Any?): Long? = (value as? Timestamp)?.toDate()?.time
 
     // ---------- שלב 2: קריאת רשימות ----------
 
@@ -166,46 +253,20 @@ class FirestoreDataSource(
 
     /** הוספת פריט חדש לרשימה (מסך 07). מחזירה את הפריט עם המזהה החדש שלו. */
     override suspend fun addItem(listId: String, item: ListItem): ListItem {
-        val doc = items(listId).document()
-        doc.set(itemFields(item)).await()
+        val doc = items(listId).document() // דף חדש עם מזהה אקראי
+        doc.set(
+            mapOf(
+                "barcode" to item.barcode,
+                "name" to item.name,
+                "quantity" to item.quantity,
+                "note" to item.note,
+                "addedBy" to item.addedBy,
+                "addedAt" to FieldValue.serverTimestamp(),
+                "updatedAt" to FieldValue.serverTimestamp(),
+            ),
+        ).await()
         return item.copy(id = doc.id)
     }
-
-    override suspend fun addCatalogItem(listId: String, item: ListItem): ListItem {
-        val collection = items(listId)
-        // Older releases used random document IDs. Continue updating those rows.
-        val previous = collection.whereEqualTo("barcode", item.barcode).limit(1).get().await()
-        val canonical = collection.document(item.barcode)
-        val target = previous.documents.firstOrNull()?.reference ?: canonical
-        val result = db.runTransaction { transaction ->
-            val previousItem = transaction.get(target).toListItem()
-            val document = if (previousItem == null) canonical else target
-            val existing = if (previousItem == null && target != canonical) {
-                transaction.get(canonical).toListItem()
-            } else previousItem
-            if (existing == null) {
-                transaction.set(canonical, itemFields(item))
-                item.copy(id = canonical.id)
-            } else {
-                if (existing.quantity >= 999) return@runTransaction null
-                val updated = existing.copy(quantity = existing.quantity + 1)
-                transaction.update(document, "quantity", updated.quantity, "updatedAt", FieldValue.serverTimestamp())
-                updated
-            }
-        }.await()
-        return result ?: throw AppException(ErrorCode.INVALID_QUANTITY)
-    }
-
-    private fun itemFields(item: ListItem): Map<String, Any> = mapOf(
-        "barcode" to item.barcode,
-        "name" to item.name,
-        "quantity" to item.quantity,
-        "note" to item.note,
-        "addedBy" to item.addedBy,
-        "addedAt" to FieldValue.serverTimestamp(),
-        "updatedAt" to FieldValue.serverTimestamp(),
-        "isFree" to item.barcode.isEmpty(),
-    ).filterKeys { it != "isFree" || item.barcode.isEmpty() }
 
     /** שינוי כמות או הערה של פריט (מסך 08). */
     override suspend fun updateItem(listId: String, item: ListItem) {
@@ -222,16 +283,6 @@ class FirestoreDataSource(
     /** מחיקת פריט מהרשימה (מסך 08). */
     override suspend fun deleteItem(listId: String, itemId: String) {
         items(listId).document(itemId).delete().await()
-    }
-
-    override suspend fun updateItemQuantity(listId: String, item: ListItem) {
-        items(listId).document(item.id)
-            .update("quantity", item.quantity, "updatedAt", FieldValue.serverTimestamp()).await()
-    }
-
-    override suspend fun updateItemNote(listId: String, item: ListItem) {
-        items(listId).document(item.id)
-            .update("note", item.note, "updatedAt", FieldValue.serverTimestamp()).await()
     }
 
     // ---------- משימה 21: סנכרון בזמן אמת ----------
@@ -265,6 +316,86 @@ class FirestoreDataSource(
         awaitClose { registration.remove() } // 4. כשהמסך נסגר מפסיקים להאזין
     }
 
+    // ---------- משימה 40: השוואה אמיתית מול השרת ----------
+
+    /** התיקייה של ההשוואות ב-Firestore. */
+    private val comparisons = db.collection("comparisons")
+
+    /**
+     * יוצרת מסמך השוואה חדש במצב "ממתינה" ומחזירה את המזהה שלו.
+     * הפונקציה בשרת קוראת את המסמך הזה, ולכן כאן מחכים שהוא באמת יגיע לשרת.
+     */
+    override suspend fun createComparison(
+        listId: String,
+        requestedBy: String,
+        mode: ComparisonMode,
+        budget: Int?,
+    ): String {
+        val doc = comparisons.document() // 1. דף חדש בתיקייה comparisons, עם מזהה אקראי
+        doc.set( // 2. כותבים בדף את פרטי הבקשה
+            mapOf(
+                "listId" to listId,                          // איזו רשימה משווים
+                "requestedBy" to requestedBy,                // מי ביקשה
+                "mode" to mode.name,                         // לפי רשימה או לפי תקציב
+                "budget" to budget,                          // התקציב, או ריק בהשוואה לפי רשימה
+                "status" to "PENDING",                       // ממתינה: השרת עוד לא התחיל
+                "step" to 0,                                 // עוד אין שלב
+                "result" to null,                            // עוד אין תוצאה
+                "error" to null,
+                "computeTimeMs" to null,
+                "createdAt" to FieldValue.serverTimestamp(),
+            ),
+        ).await() // 3. מחכים לשרת: בלי המסמך השרת לא יכול לחשב
+        return doc.id // 4. המזהה, כדי לקרוא לשרת ולהאזין לשלבים
+    }
+
+    /**
+     * קוראת לפונקציה compareBasket בשרת: "תחשבי את ההשוואה הזאת".
+     * מחזירה DONE כשהחישוב הסתיים. אם השרת מסרב, נזרקת שגיאה עם הסיבה שלו.
+     */
+    override suspend fun compareBasket(listId: String, comparisonId: String): ComparisonStatus {
+        try {
+            functions.getHttpsCallable("compareBasket") // 1. "הטלפון" לפונקציה בשרת
+                .call(mapOf("listId" to listId, "comparisonId" to comparisonId)) // 2. שולחים איזו רשימה ואיזה טופס
+                .await() // 3. מחכים עד שהשרת מסיים לחשב
+            return ComparisonStatus.DONE
+        } catch (e: FirebaseFunctionsException) {
+            throw e.toAppException() // 4. השרת סירב: מתרגמים את הסיבה שלו לקוד שהמסכים מכירים
+        }
+    }
+
+    /** השוואה אחת לפי המזהה שלה (מסך 13), או null אם היא לא קיימת. */
+    override suspend fun getComparison(comparisonId: String): Comparison? {
+        val doc = comparisons.document(comparisonId).get().await()
+        return doc.data?.let { comparisonFromData(doc.id, it, ::timestampMillis) }
+    }
+
+    /**
+     * מאזינה למסמך ההשוואה (מסך 12): בכל פעם שהשרת מקדם שלב (1, 2, 3, 4),
+     * ובסוף כשהוא כותב "הסתיים" או "נכשל", הגרסה החדשה נשלחת לצינור.
+     */
+    override fun observeComparison(comparisonId: String): Flow<Comparison?> = callbackFlow { // 1. "צינור" של עדכונים
+        val registration = comparisons.document(comparisonId)
+            .addSnapshotListener { snapshot, error -> // 2. "תודיעי לי על כל שינוי בטופס הזה"
+                if (error != null) {
+                    close(error)
+                    return@addSnapshotListener
+                }
+                trySend(snapshot?.data?.let { comparisonFromData(snapshot.id, it, ::timestampMillis) }) // 3. המצב החדש נשלח לצינור
+            }
+        awaitClose { registration.remove() } // 4. כשהמסך נסגר מפסיקים להאזין
+    }
+
+    /**
+     * השרת שולח את סיבת הסירוב בשדה reason, למשל LIST_EMPTY (רשימה ריקה).
+     * סיבה שהאפליקציה מכירה הופכת לקוד שגיאה שלנו; אחרת השגיאה המקורית נשארת.
+     */
+    private fun FirebaseFunctionsException.toAppException(): Exception {
+        val reason = (details as? Map<*, *>)?.get("reason") as? String
+        val code = ErrorCode.entries.firstOrNull { it.name == reason }
+        return if (code != null) AppException(code) else this
+    }
+
     // ---------- המרה מדף ב-Firestore לאובייקט שלנו ----------
 
     /** הופכת דף של רשימה ב-Firestore לאובייקט ShoppingList. דף ריק או חסר שם מחזיר null. */
@@ -282,7 +413,7 @@ class FirestoreDataSource(
             lastComparisonId = getString("lastComparisonId"),
             lastCheapestChain = getString("lastCheapestChain")?.let { ChainId.fromId(it) },
             lastCheapestTotal = getDouble("lastCheapestTotal"),
-            lastBudget = (getLong("budget") ?: getLong("lastBudget"))?.toInt(),
+            lastBudget = getLong("lastBudget")?.toInt(),
         )
     }
 
@@ -309,4 +440,9 @@ class FirestoreDataSource(
     private fun DocumentSnapshot.millis(field: String): Long =
         getTimestamp(field, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)?.toDate()?.time ?: 0L
 
+    private companion object {
+
+        /** המספר המרבי של מזהים בשאילתת whereIn אחת ב-Firestore. */
+        const val MAX_IDS_PER_QUERY = 30
+    }
 }

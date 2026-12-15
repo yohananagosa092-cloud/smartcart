@@ -1,12 +1,9 @@
 package com.smartcart.app.viewmodel.lists
 
-import androidx.lifecycle.LiveData
-import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
+import com.smartcart.app.data.ServiceLocator
+import com.smartcart.app.data.repository.ListRepository
 
-/** ה-ViewModel של מסך 09 · הרשימות שלי. בשלב השלד הוא מחזיק רק את כותרת המסך. */
-class MyListsViewModel : ViewModel() {
-
-    private val _title = MutableLiveData("09 · הרשימות שלי")
-    val title: LiveData<String> = _title
+class MyListsViewModel(private val lists: ListRepository = ServiceLocator.listRepository) : ViewModel() {
+    suspend fun load() = lists.ownedLists().map { rows -> rows.sortedByDescending { it.updatedAt } }
 }

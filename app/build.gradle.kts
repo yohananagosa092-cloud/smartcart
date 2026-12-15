@@ -1,12 +1,12 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.google.services)
+    alias(libs.plugins.ksp)
 }
 
 android {
-    buildFeatures {
-        buildConfig = true
-    }
+    sourceSets.getByName("test").kotlin.srcDir("src/sharedTest/java")
+    sourceSets.getByName("androidTest").kotlin.srcDir("src/sharedTest/java")
     namespace = "com.smartcart.app"
     compileSdk {
         version = release(37)
@@ -23,14 +23,7 @@ android {
     }
 
     buildTypes {
-        debug {
-            val useFirestore = providers.gradleProperty("smartcart.useFirestore")
-                .map { it.toBooleanStrict() }
-                .getOrElse(false)
-            buildConfigField("boolean", "USE_FIRESTORE", useFirestore.toString())
-        }
         release {
-            buildConfigField("boolean", "USE_FIRESTORE", "true")
             optimization {
                 enable = true
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
@@ -59,8 +52,22 @@ dependencies {
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.auth)
     implementation(libs.firebase.firestore)
+    // משימה 40: קריאה לפונקציות הענן (compareBasket)
     implementation(libs.firebase.functions)
+    implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.room.ktx)
+    ksp(libs.androidx.room.compiler)
     testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.androidx.arch.core.testing)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)
+
+    constraints {
+        // Guava מגיעה דרך Firestore (gRPC) בגרסה 32.1.3, שיש בה פרצה ידועה.
+        // מכריחים את הגרסה המתוקנת.
+        implementation(libs.guava) {
+            because("SNYK-JAVA-COMGOOGLEGUAVA-20825054 is fixed in Guava 33.7.2")
+        }
+    }
 }

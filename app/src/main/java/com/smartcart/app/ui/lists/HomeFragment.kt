@@ -17,6 +17,15 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
     private val model: HomeViewModel by viewModels()
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        val services = com.smartcart.app.data.ServiceLocator
+        services.authRepository.currentUser()?.takeIf { it.isEmailVerified }?.let { user ->
+            viewLifecycleOwner.lifecycleScope.launch {
+                services.userRepository.ensureProfile(user.displayName, user.email).onFailure {
+                    com.google.android.material.snackbar.Snackbar.make(view, R.string.sc_list_network_error,
+                        com.google.android.material.snackbar.Snackbar.LENGTH_LONG).show()
+                }
+            }
+        }
         val name = model.displayName().trim()
         view.findViewById<TextView>(R.id.home_greeting).apply {
             if (name.isNotEmpty()) text = getString(R.string.sc_hello, name)
