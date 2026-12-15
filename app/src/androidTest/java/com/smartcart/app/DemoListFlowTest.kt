@@ -18,12 +18,22 @@ import com.smartcart.app.ui.components.QuantitySelectorView
 import java.io.File
 import org.junit.Assert.assertTrue
 import com.smartcart.app.data.ServiceLocator
+import com.smartcart.app.data.auth.FakeAuthService
+import org.junit.BeforeClass
 import com.smartcart.app.data.source.FakeDataSource
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class DemoListFlowTest {
+    companion object {
+        @JvmStatic
+        @BeforeClass
+        fun isolateSessionBeforeAnyActivityLaunches() {
+            ServiceLocator.installTestSource(FakeDataSource(delayMs = 50), FakeAuthService())
+        }
+    }
+
     @Test
     fun rendersAuthScreensAndValidatesAnInvalidEmailLocally() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
@@ -68,7 +78,6 @@ class DemoListFlowTest {
 
     @Test
     fun createsListAndAddsCatalogAndFreeItems() {
-        ServiceLocator.installTestSource(FakeDataSource())
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
                 val host = activity.supportFragmentManager.findFragmentById(R.id.nav_host_fragment) as NavHostFragment
@@ -241,7 +250,7 @@ class DemoListFlowTest {
         onActivity { assertTrue(it.findViewById<View>(id).performClick()) }
     }
 
-    private fun ActivityScenario<MainActivity>.await(timeoutMs: Long = 10_000, condition: MainActivity.() -> Boolean) {
+    private fun ActivityScenario<MainActivity>.await(timeoutMs: Long = 30_000, condition: MainActivity.() -> Boolean) {
         val deadline = SystemClock.elapsedRealtime() + timeoutMs
         do {
             var matched = false

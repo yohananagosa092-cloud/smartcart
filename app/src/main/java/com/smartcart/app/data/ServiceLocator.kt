@@ -2,6 +2,7 @@ package com.smartcart.app.data
 
 import android.content.Context
 import com.smartcart.app.data.auth.AuthRepository
+import com.smartcart.app.data.auth.AuthService
 import com.smartcart.app.data.auth.FirebaseAuthService
 import com.smartcart.app.data.local.AppDatabase
 import com.smartcart.app.data.repository.CacheRepository
@@ -16,10 +17,12 @@ import com.smartcart.app.data.source.FirestoreDataSource
 
 object ServiceLocator {
     private var sourceOverride: DataSource? = null
+    private var authOverride: AuthService? = null
     private val dataSource: DataSource by lazy { sourceOverride ?: FirestoreDataSource() }
 
     @androidx.annotation.VisibleForTesting
-    fun installTestSource(source: DataSource) {
+    fun installTestSource(source: DataSource, auth: AuthService) {
+        authOverride = auth
         sourceOverride = source
     }
 
@@ -37,7 +40,7 @@ object ServiceLocator {
     val cacheRepository by lazy { CacheRepository(database.cacheDao()) }
 
     /** האימות כבר עובד מול Firebase Authentication של הפרויקט (משימה 12). */
-    val authRepository by lazy { AuthRepository(FirebaseAuthService()) }
+    val authRepository by lazy { AuthRepository(authOverride ?: FirebaseAuthService()) }
 
     val userRepository by lazy { UserRepository(dataSource) }
     val listRepository by lazy { ListRepository(dataSource) }
