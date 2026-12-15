@@ -6,6 +6,7 @@
         <com.google.android.material.button.MaterialButton android:id="@+id/flow_back" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:text="@string/flow_back" style="@style/Widget.SmartCart.Button.Secondary"  />
         <TextView android:id="@+id/comparison_type_heading" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:text="@string/comparison_type_heading" android:textAppearance="@style/TextAppearance.SmartCart.Headline" />
         <TextView android:id="@+id/mode_help" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:text="@string/mode_help" android:textAppearance="@style/TextAppearance.SmartCart.Body" />
+        <TextView android:id="@+id/comparison_list" android:layout_width="match_parent" android:layout_height="wrap_content" android:textAppearance="@style/TextAppearance.SmartCart.TitleMedium" android:layout_marginVertical="12dp"/>
         <RadioGroup android:id="@+id/modes" android:layout_width="match_parent" android:layout_height="wrap_content">
         <RadioButton android:id="@+id/mode_list" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:text="@string/mode_list"  />
         <RadioButton android:id="@+id/mode_budget" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:text="@string/mode_budget"  />

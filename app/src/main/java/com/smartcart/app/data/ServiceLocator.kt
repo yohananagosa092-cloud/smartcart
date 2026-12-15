@@ -34,10 +34,16 @@ object ServiceLocator {
     }
 
     /** מסד הנתונים שבטלפון (Room, משימה 24). נפתח רק בפעם הראשונה שצריך אותו. */
-    private val database by lazy { AppDatabase.create(appContext) }
-
-    /** המוצרים האחרונים והיסטוריית החיפוש (משימה 24). */
-    val cacheRepository by lazy { CacheRepository(database.cacheDao()) }
+    private var opened: Pair<String, AppDatabase>? = null
+    val cacheRepository: CacheRepository
+        @Synchronized get() {
+            val uid = requireNotNull(dataSource.currentUid())
+            if (opened?.first != uid) {
+                opened?.second?.close()
+                opened = uid to AppDatabase.create(appContext, uid)
+            }
+            return CacheRepository(requireNotNull(opened).second.cacheDao())
+        }
 
     /** האימות כבר עובד מול Firebase Authentication של הפרויקט (משימה 12). */
     val authRepository by lazy { AuthRepository(authOverride ?: FirebaseAuthService()) }

@@ -35,6 +35,7 @@ data class ComparisonResult(
     val budgetLeft: Map<ChainId, Double>?,
     /** מתי עודכנו המחירים של כל רשת. */
     val pricesUpdatedAt: Map<ChainId, Long>,
+    val breakdown: Map<ChainId, List<PricedItem>> = emptyMap(),
 )
 
 /** פריט שלא נמצא בכל הרשתות, עם הרשתות שבהן הוא כן נמצא. */

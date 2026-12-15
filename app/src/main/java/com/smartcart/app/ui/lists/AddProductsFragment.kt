@@ -40,17 +40,40 @@ class AddProductsFragment : Fragment(R.layout.fragment_add_products) {
         val done = view.findViewById<View>(R.id.product_done)
         val back = view.findViewById<View>(R.id.list_back)
 
+        val more = view.findViewById<TextView>(R.id.load_catalog)
+        val history = view.findViewById<LinearLayout>(R.id.search_history)
+        val free = view.findViewById<View>(R.id.product_free)
+        more.setOnClickListener { model.browse(false) }
+        viewLifecycleOwner.lifecycleScope.launch {
+            model.history().forEach { term ->
+                history.addView(android.widget.Button(requireContext()).apply {
+                    text = term
+                    setOnClickListener { query.setText(term) }
+                })
+            }
+        }
         query.doAfterTextChanged { if (tabs.selectedTabPosition == 0) model.search(it.toString()) }
         freeName.doAfterTextChanged { freeName.error = null }
         freeQuantity.doAfterTextChanged { freeQuantity.error = null }
         val openFree = View.OnClickListener {
             freeName.setText(query.text)
-            tabs.selectTab(tabs.getTabAt(1))
+            free.isVisible = true
+            view.findViewById<View>(R.id.product_search).isVisible = false
+            history.isVisible = false
+            tabs.isVisible = false
+            model.search("")
             freeName.requestFocus()
         }
         fallback.setOnClickListener(openFree)
         freeShortcut.setOnClickListener(openFree)
-        back.setOnClickListener { findNavController().popBackStack() }
+        back.setOnClickListener {
+            if (!free.isVisible) findNavController().popBackStack() else {
+                free.isVisible = false
+                tabs.isVisible = true
+                view.findViewById<View>(R.id.product_search).isVisible = true
+                model.search(query.text.toString())
+            }
+        }
         done.setOnClickListener { findNavController().popBackStack() }
         addFree.setOnClickListener {
             if (freeName.text.isNullOrBlank()) {
@@ -76,13 +99,13 @@ class AddProductsFragment : Fragment(R.layout.fragment_add_products) {
         tabs.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
             override fun onTabSelected(tab: TabLayout.Tab) {
                 view.findViewById<View>(R.id.product_search).isVisible = tab.position == 0
-                view.findViewById<View>(R.id.product_free).isVisible = tab.position == 1
+                free.isVisible = false
                 fallback.isVisible = false
                 freeShortcut.isVisible = false
                 view.findViewById<TextView>(R.id.list_title).setText(
                     if (tab.position == 0) R.string.list_add_title else R.string.list_products_title,
                 )
-                model.search(if (tab.position == 0) query.text.toString() else "")
+                if (tab.position == 0) model.search(query.text.toString()) else model.browse(true)
             }
 
             override fun onTabUnselected(tab: TabLayout.Tab) = Unit
@@ -93,6 +116,10 @@ class AddProductsFragment : Fragment(R.layout.fragment_add_products) {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch {
                     model.results.collect { state ->
+                        val browsing = tabs.selectedTabPosition == 1
+                        more.isVisible = browsing && model.more && !state.loading
+                        more.text = if (state.failed) "נסי שוב" else "מוצרים נוספים"
+                        history.isVisible = !browsing && !free.isVisible && query.text.isNullOrBlank()
                         val message = when {
                             state.loading -> R.string.list_loading
                             state.failed -> R.string.list_lookup_error

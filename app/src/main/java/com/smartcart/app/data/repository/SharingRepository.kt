@@ -14,6 +14,9 @@ class SharingRepository(private val dataSource: DataSource) {
         dataSource.respondToPendingInvitation(token, accept)
     }
 
+    suspend fun invitation(listId: String, role: String) = safeCall { dataSource.invitation(listId, role) }
+    suspend fun revoke(listId: String, role: String) = safeCall { dataSource.revoke(listId, role) }
+
     suspend fun members(listId: String): Result<List<Member>> = safeCall { dataSource.getMembers(listId) }
 
     /** הקישור הקבוצתי של הרשימה (מסך 10). רק בעלת הרשימה יכולה. */

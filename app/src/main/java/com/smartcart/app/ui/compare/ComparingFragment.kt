@@ -54,7 +54,7 @@ class ComparingFragment : Fragment(R.layout.fragment_comparing) {
                 }.joinToString("\n\n")
             state.doneComparisonId?.let { result ->
                 model.onNavigated()
-                nav.navigate(R.id.action_comparing_to_results, bundleOf("listId" to listId, "comparisonId" to result))
+                nav.navigate(R.id.action_comparing_to_results, bundleOf("listId" to listId, "comparisonId" to result, "listName" to arguments?.getString("listName")))
             }
         }
         model.start(listId, id, arguments?.getInt("budget") ?: 0)

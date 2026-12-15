@@ -68,6 +68,9 @@ interface DataSource {
 
     // ---------- products, chains ----------
     /** מוצרים שאחת המילים בשם שלהם מתחילה ב-[prefix]. */
+    suspend fun catalog(after: Product?, limit: Int): List<Product> = emptyList()
+    suspend fun invitation(listId: String, role: String): String = createInviteLink(listId)
+    suspend fun revoke(listId: String, role: String): Boolean = cancelInviteLink(listId)
     suspend fun searchProducts(prefix: String, limit: Int): List<Product>
     suspend fun getProducts(barcodes: List<String>): List<Product>
     suspend fun getChains(): List<Chain>

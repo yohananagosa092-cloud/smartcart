@@ -9,5 +9,6 @@
         <TextView android:id="@+id/step_label" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:textAppearance="@style/TextAppearance.SmartCart.TitleMedium" />
         <TextView android:id="@+id/step_details" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:textAppearance="@style/TextAppearance.SmartCart.Body" />
         <com.google.android.material.button.MaterialButton android:id="@+id/comparison_retry" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:text="@string/comparison_retry" style="@style/Widget.SmartCart.Button.Primary"  />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="24dp" android:textAppearance="@style/TextAppearance.SmartCart.Caption" android:text="המחירים נקלטו מקובצי המחירים שהרשתות מפרסמות"/>
     </LinearLayout>
 </ScrollView>

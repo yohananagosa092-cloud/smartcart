@@ -36,6 +36,9 @@ class ComparisonTypeFragment : Fragment(R.layout.fragment_comparison_type) {
         val start = view.findViewById<TextView>(R.id.btn_to_comparing)
         val error = view.findViewById<TextView>(R.id.mode_error)
         model.load(listId, arguments?.getBoolean("budgetMode") == true)
+        model.listSummary.observe(viewLifecycleOwner) {
+            view.findViewById<TextView>(R.id.comparison_list).text = getString(R.string.owned_row, it.name, it.itemCount)
+        }
         model.quickAmounts.forEach { value ->
             choices.addView(Chip(requireContext()).apply {
                 text = "₪$value"
@@ -67,6 +70,7 @@ class ComparisonTypeFragment : Fragment(R.layout.fragment_comparison_type) {
                 model.onNavigated()
                 nav.navigate(R.id.action_comparisonType_to_comparing, bundleOf(
                     "listId" to listId, "comparisonId" to id,
+                    "listName" to model.listSummary.value?.name,
                     "budget" to if (state.budgetVisible) state.budgetText.toIntOrNull() ?: 0 else 0
                 ))
             }

@@ -20,7 +20,14 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
         val services = com.smartcart.app.data.ServiceLocator
         services.authRepository.currentUser()?.takeIf { it.isEmailVerified }?.let { user ->
             viewLifecycleOwner.lifecycleScope.launch {
-                services.userRepository.ensureProfile(user.displayName, user.email).onFailure {
+                services.userRepository.ensureProfile(user.displayName, user.email).onSuccess {
+                    val intent = requireActivity().intent
+                    val token = com.smartcart.app.ui.sharing.invitationToken(intent.data)
+                    if (token != null && findNavController().currentDestination?.id == R.id.homeFragment) {
+                        intent.data = null
+                        findNavController().navigate(R.id.joinListFragment, bundleOf("token" to token))
+                    }
+                }.onFailure {
                     com.google.android.material.snackbar.Snackbar.make(view, R.string.sc_list_network_error,
                         com.google.android.material.snackbar.Snackbar.LENGTH_LONG).show()
                 }

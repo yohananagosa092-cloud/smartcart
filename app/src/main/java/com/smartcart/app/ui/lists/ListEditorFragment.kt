@@ -166,7 +166,11 @@ class ListEditorFragment : Fragment(R.layout.fragment_list_editor) {
                         title.setOnClickListener(if (state.owner) View.OnClickListener {
                             showListAction(delete = false)
                         } else null)
-                        add.isEnabled = true
+                        val editable = state.owner || state.list.memberUids.contains(model.uid()) &&
+                            model.members(id).getOrNull()?.any { it.uid == model.uid() &&
+                                it.role == com.smartcart.app.data.model.Role.EDITOR } == true
+                        add.isVisible = editable
+                        add.isEnabled = editable
                         compare.isEnabled = itemsError == null && state.items.any { it.barcode.isNotBlank() }
                         budget.isVisible = list.lastBudget != null
                         list.lastBudget?.let { amount ->
@@ -216,6 +220,13 @@ class ListEditorFragment : Fragment(R.layout.fragment_list_editor) {
                                 remove.isVisible = true
                                 true
                             }
+                            if (!editable) {
+                                row.onSwipe = null
+                                row.setOnLongClickListener(null)
+                                note.setOnClickListener(null)
+                                quantity.isEnabled = false
+                                quantity.onValueChanged = null
+                            }
                             rows.addView(row)
                         }
                     }
@@ -237,7 +248,7 @@ class ListEditorFragment : Fragment(R.layout.fragment_list_editor) {
                         if (uids == lastMembers) return@collect
                         lastMembers = uids
                         val initials = model.members(id).getOrNull().orEmpty()
-                            .mapNotNull { it.displayName.trim().take(2).takeIf(String::isNotEmpty) }
+                            .mapNotNull { com.smartcart.app.viewmodel.initialsOf(it.displayName).takeIf(String::isNotEmpty) }
                         if (initials.isNotEmpty() && model.state.value?.list?.memberUids == uids && !model.failed.value) {
                             val label = getString(R.string.list_members_named, initials.joinToString(" · "))
                             namedMembers = uids to label

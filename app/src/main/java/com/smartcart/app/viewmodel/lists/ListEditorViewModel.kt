@@ -47,5 +47,6 @@ class ListEditorViewModel : ViewModel() {
 
     suspend fun remove(id: String, item: ListItem) = items.removeItem(id, item.id).isSuccess
 
+    fun uid() = lists.currentUid()
     suspend fun members(id: String) = sharing.members(id)
 }

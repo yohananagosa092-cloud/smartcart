@@ -24,6 +24,8 @@ class ProductRepository(private val dataSource: DataSource) {
         }
     }
 
+    suspend fun page(after: Product?) = safeCall { dataSource.catalog(after, SEARCH_LIMIT) }
+
     suspend fun chains(): Result<List<Chain>> = safeCall { dataSource.getChains() }
 
     private fun wordsOf(text: String): List<String> =

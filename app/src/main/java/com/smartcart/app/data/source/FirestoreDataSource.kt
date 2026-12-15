@@ -48,7 +48,7 @@ class FirestoreDataSource(
 
     /** המשתמשת המחוברת ב-Firebase Authentication (משימה 12). */
     override suspend fun deleteList(listId: String): Boolean {
-        val response = FirebaseFunctions.getInstance("europe-west1")
+        val response = functions
             .getHttpsCallable("deleteList").call(mapOf("listId" to listId)).await()
         return (response.data as? Map<*, *>)?.get("deleted") == true
     }
@@ -98,14 +98,38 @@ class FirestoreDataSource(
             .update("note", item.note, "updatedAt", FieldValue.serverTimestamp()).await()
     }
 
-    // These endpoints are not exported by the current server.
-    override suspend fun getInviteLink(token: String): InviteLink? = unavailable()
-    override suspend fun createInviteLink(listId: String): String = unavailable()
-    override suspend fun joinList(token: String): String = unavailable()
-    override suspend fun cancelInviteLink(listId: String): Boolean = unavailable()
-    override suspend fun removeMember(listId: String, memberUid: String): Boolean = unavailable()
-    override suspend fun deleteAccount(): Boolean = unavailable()
-    private fun unavailable(): Nothing = throw UnsupportedOperationException("Endpoint unavailable")
+    override suspend fun catalog(after: Product?, limit: Int): List<Product> {
+        val ordered = products.orderBy("name").orderBy(FieldPath.documentId())
+        val page = if (after == null) ordered else ordered.startAfter(after.name, after.barcode)
+        return page.limit(limit.toLong()).get().await().documents.mapNotNull { doc ->
+            doc.data?.let { productFromData(doc.id, it, ::timestampMillis) }
+        }
+    }
+
+    private suspend fun call(name: String, vararg fields: Pair<String, String>): Map<*, *> = try {
+        functions.getHttpsCallable(name).call(mapOf(*fields)).await().data as Map<*, *>
+    } catch (failure: FirebaseFunctionsException) {
+        throw failure.toAppException()
+    }
+
+    override suspend fun getInviteLink(token: String): InviteLink? {
+        val doc = db.collection("inviteLinks").document(token).get().await()
+        return InviteLink(token, doc.getString("listId") ?: return null, doc.getString("listName").orEmpty(),
+            doc.getString("ownerName").orEmpty(), doc.getLong("itemCount")?.toInt() ?: 0,
+            (doc.get("memberNames") as? List<*>)?.filterIsInstance<String>().orEmpty(), doc.millis("createdAt"),
+            doc.getBoolean("active") == true, if (doc.getString("role") == "VIEWER") Role.VIEWER else Role.EDITOR)
+    }
+
+    override suspend fun invitation(listId: String, role: String) =
+        call("createInviteLink", "listId" to listId, "role" to role)["url"] as String
+    override suspend fun revoke(listId: String, role: String) =
+        call("cancelInviteLink", "listId" to listId, "role" to role)["cancelled"] == true
+    override suspend fun createInviteLink(listId: String) = invitation(listId, "EDITOR")
+    override suspend fun cancelInviteLink(listId: String) = revoke(listId, "EDITOR")
+    override suspend fun joinList(token: String) = call("joinList", "token" to token)["listId"] as String
+    override suspend fun removeMember(listId: String, memberUid: String) =
+        call("removeMember", "listId" to listId, "memberUid" to memberUid)["removed"] == true
+    override suspend fun deleteAccount(): Boolean = throw UnsupportedOperationException("Account deletion unavailable")
 
     override fun currentUid(): String? = auth.currentUser?.uid
 

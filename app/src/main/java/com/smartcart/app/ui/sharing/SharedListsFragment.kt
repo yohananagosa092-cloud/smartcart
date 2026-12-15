@@ -1,33 +1,30 @@
 package com.smartcart.app.ui.sharing
 
 import android.os.Bundle
-import android.view.View
-import android.widget.TextView
-import androidx.fragment.app.Fragment
-import androidx.fragment.app.viewModels
-import androidx.navigation.fragment.findNavController
+import androidx.lifecycle.lifecycleScope
 import com.smartcart.app.R
 import com.smartcart.app.data.ServiceLocator
-import com.smartcart.app.ui.lists.openStoredList
-import com.smartcart.app.viewmodel.sharing.SharedListsViewModel
+import com.smartcart.app.ui.components.FlowScreen
+import kotlinx.coroutines.launch
 
-/** מסך 16 · רשימות משותפות. שלד: הכותרת מגיעה מה-ViewModel, והכפתורים מנווטים לפי גרף הניווט. */
-class SharedListsFragment : Fragment(R.layout.fragment_shared_lists) {
-
-    private val viewModel: SharedListsViewModel by viewModels()
-
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        super.onViewCreated(view, savedInstanceState)
-
-        val title = view.findViewById<TextView>(R.id.screen_title)
-        viewModel.title.observe(viewLifecycleOwner) { title.text = it }
-
-        openStoredList(view.findViewById(R.id.btn_to_list_editor), R.id.action_sharedLists_to_listEditor) {
-            val repository = ServiceLocator.listRepository
-            repository.myLists().map { lists -> lists.filterNot(repository::isOwner) }
-        }
-        view.findViewById<View>(R.id.btn_to_join_list).setOnClickListener {
-            findNavController().navigate(R.id.action_sharedLists_to_joinList)
+class SharedListsFragment : FlowScreen("שיתפו איתי") {
+    override fun render() {
+        content.removeAllViews()
+        action("הצטרפות באמצעות קישור") { nav.navigate(R.id.action_sharedLists_to_joinList) }
+        val lists = ServiceLocator.listRepository
+        viewLifecycleOwner.lifecycleScope.launch {
+            lists.myLists().onSuccess { all ->
+                val shared = all.filterNot(lists::isOwner)
+                if (shared.isEmpty()) label("עדיין לא שיתפו איתך רשימות")
+                shared.forEach { list ->
+                    action(getString(R.string.owned_row, list.name, list.itemCount)) {
+                        nav.navigate(R.id.action_sharedLists_to_listEditor, Bundle().apply { putString("listId", list.id) })
+                    }
+                }
+            }.onFailure {
+                label("לא ניתן לטעון את הרשימות")
+                action("נסי שוב") { render() }
+            }
         }
     }
 }
