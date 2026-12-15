@@ -48,3 +48,18 @@ await check(owner, id, comparison, 200);
 await check(other, id, null, 403);
 await check(owner, id, {...comparison, step: int(5)}, 403);
 await check(owner, id + "bad", {...comparison, budget: int(10001)}, 403);
+
+// Seed membership only in the local emulator. All assertions use client ID tokens.
+const {initializeApp} = await import("firebase-admin/app");
+const {getFirestore} = await import("firebase-admin/firestore");
+const admin = getFirestore(initializeApp({projectId: "demo-smartcart"}));
+await admin.doc(list).update({memberUids: [owner.localId, other.localId]});
+const member = admin.doc(list + "/members/" + other.localId);
+await member.set({role: "VIEWER"});
+await check(other, list + "/items/free", null, 200);
+const newItem = {...item, addedBy: string(other.localId)};
+await check(other, list + "/items/second", newItem, 403);
+await member.update({role: "EDITOR"});
+await check(other, list + "/items/second", newItem, 200);
+await check(other, list, {...data, name: string("unauthorized")}, 403);
+await admin.terminate();

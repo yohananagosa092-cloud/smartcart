@@ -159,7 +159,7 @@ export async function runCompareBasket(
           lastComparisonId: comparisonId,
           lastCheapestChain: computed.cheapestChain,
           lastCheapestTotal: cheapestTotal,
-          ...(budget !== null && {lastBudget: budget}),
+          lastBudget: budget,
         });
       }
       if (userNow.exists) tx.update(userRef, {comparisonCount: FieldValue.increment(1)});

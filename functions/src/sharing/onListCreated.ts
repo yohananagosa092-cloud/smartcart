@@ -40,13 +40,12 @@ export async function createOwnerMember(
 
   const member: MemberDoc = {role: "OWNER", displayName, email, joinedAt: Timestamp.now()};
   try {
-    await db
-      .collection(COLLECTIONS.shoppingLists)
-      .doc(listId)
-      .collection(COLLECTIONS.members)
-      .doc(ownerUid)
-      .create(member);
-    return true;
+    const list = db.collection(COLLECTIONS.shoppingLists).doc(listId);
+    return await db.runTransaction(async tx => {
+      if ((await tx.get(list)).get("ownerUid") !== ownerUid) return false;
+      tx.create(list.collection(COLLECTIONS.members).doc(ownerUid), member);
+      return true;
+    });
   } catch (err) {
     if ((err as {code?: number}).code === ALREADY_EXISTS) return false;
     throw err;

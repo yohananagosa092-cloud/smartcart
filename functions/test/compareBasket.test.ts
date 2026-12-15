@@ -235,6 +235,13 @@ describeEmulator("compareBasket: what it writes", () => {
 
   // בהשוואה לפי תקציב נשמר גם התקציב ברשימה, כדי שבפעם הבאה מסך 11 יציע אותו שוב,
   // ושמסך 10 יציג כמה נשאר מהתקציב.
+  test("a LIST comparison clears the previous budget", async () => {
+    await seed();
+    await db.doc("shoppingLists/L1").update({lastBudget: 250});
+    await call();
+    expect(await stored("shoppingLists/L1")).toMatchObject({lastBudget: null});
+  });
+
   test("a BUDGET comparison saves lastBudget on the list", async () => {
     await seed({mode: "BUDGET", budget: EXPECTED.budget});
     await call();
