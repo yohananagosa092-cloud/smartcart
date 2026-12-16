@@ -11,12 +11,33 @@
  * Le fichier du magasin de référence peut manquer certains jours : dans ce cas
  * on échoue (NO_PRICEFULL_FOR_REFERENCE_STORE) et les prix existants sont conservés.
  */
+import * as logger from "firebase-functions/logger";
 import {pickLatestForStore} from "./priceFilename";
 
 const BASE = "https://shop.hazi-hinam.co.il";
 const TIMEOUT_MS = 60_000;
 /** Garde-fou : la liste d'un jour tient aujourd'hui sur une seule page. */
 const MAX_PAGES = 10;
+
+/**
+ * Depuis les serveurs de Google Cloud, le site répond 403 avec une page Cloudflare « Just a moment... »
+ * (contrôle anti-robot), alors que le même appel depuis un ordinateur personnel répond 200
+ * (constaté sur dev le 06.12.2026). Des en-têtes de navigateur n'y changent rien. En cas de refus on
+ * note dans les logs de quoi le reconnaître ; la collecte échoue proprement et les prix existants sont
+ * conservés (voir ingestChain.ts).
+ */
+/** GET ; en cas de refus, note dans les logs de quoi comprendre le blocage. */
+async function getLogged(url: string): Promise<Response> {
+  const res = await fetch(url, {signal: AbortSignal.timeout(TIMEOUT_MS)});
+  if (!res.ok) {
+    const body = (await res.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 200);
+    logger.warn("Hatzi Hinam : réponse refusée", {
+      url, status: res.status, server: res.headers.get("server"),
+      cfRay: res.headers.get("cf-ray"), body,
+    });
+  }
+  return res;
+}
 
 export interface HatziHinamFile {
   /** Nom du fichier, ex. PriceFull7290700100008-000-204-20261121-002428.gz */
@@ -42,9 +63,7 @@ export function hatziHinamSource(
     const all: HatziHinamFile[] = [];
     for (let page = 1; page <= MAX_PAGES; page++) {
       // f=1 : fichiers complets ; t=1 : fichiers de prix.
-      const res = await fetch(`${BASE}/Prices?p=${page}&f=1&t=1`, {
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-      });
+      const res = await getLogged(`${BASE}/Prices?p=${page}&f=1&t=1`);
       if (!res.ok) throw new Error(`HATZI_HINAM_LIST_FAILED_${res.status}`);
       const files = parseHatziHinamListing(await res.text());
       if (files.length === 0) break;
@@ -55,7 +74,7 @@ export function hatziHinamSource(
     const file = all.find((f) => f.name === latest);
     if (!file) throw new Error("NO_PRICEFULL_FOR_REFERENCE_STORE");
 
-    const res = await fetch(file.url, {signal: AbortSignal.timeout(TIMEOUT_MS)});
+    const res = await getLogged(file.url);
     if (!res.ok) throw new Error(`HATZI_HINAM_DOWNLOAD_FAILED_${res.status}`);
     return Buffer.from(await res.arrayBuffer());
   };
