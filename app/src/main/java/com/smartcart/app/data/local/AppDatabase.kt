@@ -17,7 +17,7 @@ abstract class AppDatabase : RoomDatabase() {
 
     companion object {
         /** פותחת את מסד הנתונים, או יוצרת אותו בפתיחה הראשונה של האפליקציה. */
-        fun create(context: Context): AppDatabase =
-            Room.databaseBuilder(context, AppDatabase::class.java, "smartcart.db").build()
+        fun create(context: Context, uid: String): AppDatabase =
+            Room.databaseBuilder(context, AppDatabase::class.java, "smartcart-" + java.util.UUID.nameUUIDFromBytes(uid.toByteArray()) + ".db").build()
     }
 }

@@ -14,4 +14,5 @@ data class InviteLink(
     val createdAt: Long,
     /** false אחרי שבעלת הרשימה ביטלה את הקישור. */
     val active: Boolean,
+    val role: Role = Role.EDITOR,
 )

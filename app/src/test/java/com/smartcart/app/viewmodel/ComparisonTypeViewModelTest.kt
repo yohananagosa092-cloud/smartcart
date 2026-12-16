@@ -3,6 +3,7 @@ package com.smartcart.app.viewmodel
 import androidx.arch.core.executor.testing.InstantTaskExecutorRule
 import com.smartcart.app.data.ErrorCode
 import com.smartcart.app.data.model.ComparisonMode
+import com.smartcart.app.data.model.ComparisonStatus
 import com.smartcart.app.data.repository.ComparisonRepository
 import com.smartcart.app.data.repository.ItemRepository
 import com.smartcart.app.data.repository.ListRepository
@@ -141,7 +142,10 @@ class ComparisonTypeViewModelTest {
         assertTrue(state(vm).canStart)
     }
 
-    /** "התחילי השוואה" לפי תקציב: נשמרת השוואה עם התקציב, ומחושב כמה נשאר בכל רשת. */
+    /**
+     * "התחילי השוואה" לפי תקציב: נשמרת השוואה עם התקציב, במצב "ממתינה".
+     * משימה 40: החישוב עצמו מתחיל רק במסך 12, ולכן עוד אין תוצאה.
+     */
     @Test
     fun startingABudgetComparisonCreatesItWithTheBudget() {
         val vm = newViewModel()
@@ -157,7 +161,8 @@ class ComparisonTypeViewModelTest {
         val saved = runBlocking { comparisons.comparison(id!!).getOrThrow()!! }
         assertEquals(ComparisonMode.BUDGET, saved.mode)
         assertEquals(32, saved.budget)
-        assertNotNull(saved.result!!.budgetLeft) // בהשוואה לפי תקציב מחושב כמה נשאר בכל רשת
+        assertEquals(ComparisonStatus.PENDING, saved.status) // ממתינה למסך 12
+        assertNull(saved.result) // עוד לא חושבה
     }
 
     /** השוואה של רשימה ריקה: מוצגת השגיאה LIST_EMPTY ולא עוברים למסך 12. */

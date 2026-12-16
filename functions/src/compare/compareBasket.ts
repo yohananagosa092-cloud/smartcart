@@ -80,7 +80,9 @@ export async function runCompareBasket(
 
   // 4. Liste non vide.
   const itemDocs = await listRef.collection(COLLECTIONS.items).get();
-  if (itemDocs.empty) {
+  // Free-text rows have no catalog price and cannot form a basket on their own.
+  const catalogItems = itemDocs.docs.filter((doc) => doc.get("barcode") !== "");
+  if (catalogItems.length === 0) {
     await markFailed(comparisonRef, "LIST_EMPTY");
     throw new CompareError("failed-precondition", "The list has no items", "LIST_EMPTY");
   }
@@ -110,7 +112,7 @@ export async function runCompareBasket(
 
   try {
     // Étape 1 : lecture de la liste.
-    const items: BasketItem[] = itemDocs.docs.map((doc) => ({
+    const items: BasketItem[] = catalogItems.map((doc) => ({
       barcode: String(doc.get("barcode")),
       name: String(doc.get("name") ?? ""),
       quantity: Number(doc.get("quantity")),
@@ -157,7 +159,7 @@ export async function runCompareBasket(
           lastComparisonId: comparisonId,
           lastCheapestChain: computed.cheapestChain,
           lastCheapestTotal: cheapestTotal,
-          ...(budget !== null && {lastBudget: budget}),
+          lastBudget: budget,
         });
       }
       if (userNow.exists) tx.update(userRef, {comparisonCount: FieldValue.increment(1)});

@@ -23,6 +23,8 @@ data class LatestList(
     val cheapestChain: ChainId?,
     /** הסכום ברשת הזולה מההשוואה האחרונה, בשקלים. */
     val cheapestTotal: Double?,
+    /** כמה פריטים יש ברשימה. */
+    val itemCount: Int = 0,
 )
 
 /**
@@ -86,7 +88,7 @@ class HomeViewModel(
                     val shared = owned.count { it.memberUids.size > 1 }
                     // ownedLists כבר ממוינת מהחדשה לישנה לפי זמן העדכון
                     val latest = owned.firstOrNull()?.let {
-                        LatestList(it.id, it.name, it.lastCheapestChain, it.lastCheapestTotal)
+                        LatestList(it.id, it.name, it.lastCheapestChain, it.lastCheapestTotal, it.itemCount)
                     }
                     val name = user?.displayName.orEmpty()
                     _state.value = HomeState(

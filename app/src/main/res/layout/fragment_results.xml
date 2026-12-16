@@ -19,7 +19,9 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
         android:layout_marginBottom="16dp"
-        android:text="@string/skeleton_note"
+        android:id="@+id/result_totals"
+        android:text="@string/step_wait"
+        android:textAppearance="@style/TextAppearance.SmartCart.Body"
         android:textAlignment="viewStart" />
 
     <Button
@@ -27,6 +29,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
-        android:text="@string/btn_results_to_chain_breakdown" />
+        android:text="@string/btn_results_to_chain_breakdown"
+        android:visibility="gone" />
 
 </LinearLayout>

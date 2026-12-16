@@ -12,30 +12,114 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.firestore
+import com.google.firebase.functions.FirebaseFunctions
+import com.google.firebase.functions.FirebaseFunctionsException
+import com.google.firebase.functions.functions
+import com.smartcart.app.data.AppException
+import com.smartcart.app.data.ErrorCode
 import com.smartcart.app.data.model.Chain
 import com.smartcart.app.data.model.ChainId
+import com.smartcart.app.data.model.Comparison
+import com.smartcart.app.data.model.ComparisonMode
+import com.smartcart.app.data.model.ComparisonStatus
+import com.smartcart.app.data.model.InviteLink
 import com.smartcart.app.data.model.ListItem
+import com.smartcart.app.data.model.Member
 import com.smartcart.app.data.model.Product
+import com.smartcart.app.data.model.Role
 import com.smartcart.app.data.model.ShoppingList
 import com.smartcart.app.data.model.User
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * מקור נתונים שעובד מול Firestore (משימה 18): הרשימות והפריטים נשמרים באמת ב-Firebase.
  * מאינטגרציה 1 (משימה 31) גם הפרופיל (users), קטלוג המוצרים (products) והרשתות (chains).
- * כל מה שעוד לא מוכן בשרת (השוואה, שיתוף) ממשיך לעבוד מנתוני הדמה, דרך [demo].
  */
 class FirestoreDataSource(
-    private val demo: DataSource,
     private val db: FirebaseFirestore = Firebase.firestore,
     private val auth: FirebaseAuth = Firebase.auth,
-) : DataSource by demo {
+    /** משימה 40: הפונקציות בשרת. הן רצות באזור europe-west1 (בלגיה), כמו שהוגדר בשרת. */
+    private val functions: FirebaseFunctions = Firebase.functions("europe-west1"),
+) : DataSource {
 
     /** התיקייה של כל הרשימות ב-Firestore. */
     private val lists = db.collection("shoppingLists")
+
+    // ---------- פונקציות השרת לשיתוף ולמחיקה ----------
+
+    /** מחיקת רשימה עם כל הפריטים והמשתתפות שלה. השרת מאשר רק לבעלת הרשימה. */
+    override suspend fun deleteList(listId: String): Boolean =
+        call("deleteList", "listId" to listId)["deleted"] == true
+
+    /** המשתתפות ברשימה והתפקיד של כל אחת (מסכים 10, 18). */
+    override suspend fun getMembers(listId: String): List<Member> =
+        lists.document(listId).collection("members").get().await().documents.mapNotNull { doc ->
+            val role = Role.entries.firstOrNull { it.name == doc.getString("role") }
+                ?: return@mapNotNull null
+            Member(doc.id, role, doc.getString("displayName").orEmpty(),
+                doc.getString("email").orEmpty(), doc.millis("joinedAt"))
+        }
+
+    /** שינוי הכמות בלבד, כדי לא לדרוס הערה שמשתתפת אחרת כתבה באותו זמן. */
+    override suspend fun updateItemQuantity(listId: String, item: ListItem) {
+        items(listId).document(item.id)
+            .update("quantity", item.quantity, "updatedAt", FieldValue.serverTimestamp()).awaitOrOffline("updateItemQuantity")
+    }
+
+    /** שינוי ההערה בלבד, כדי לא לדרוס כמות שמשתתפת אחרת שינתה באותו זמן. */
+    override suspend fun updateItemNote(listId: String, item: ListItem) {
+        items(listId).document(item.id)
+            .update("note", item.note, "updatedAt", FieldValue.serverTimestamp()).awaitOrOffline("updateItemNote")
+    }
+
+    /** עמוד אחד מהקטלוג לפי סדר א-ב, לעיון בלי חיפוש (מסך 09). */
+    override suspend fun catalog(after: Product?, limit: Int): List<Product> {
+        val ordered = products.orderBy("name").orderBy(FieldPath.documentId())
+        val page = if (after == null) ordered else ordered.startAfter(after.name, after.barcode)
+        return page.limit(limit.toLong()).get().await().documents.mapNotNull { doc ->
+            doc.data?.let { productFromData(doc.id, it, ::timestampMillis) }
+        }
+    }
+
+    /** קריאה לפונקציה בשרת. שגיאה מהשרת הופכת לקוד שגיאה שהמסכים מכירים. */
+    private suspend fun call(name: String, vararg fields: Pair<String, String>): Map<*, *> = try {
+        functions.getHttpsCallable(name).call(mapOf(*fields)).await().data as Map<*, *>
+    } catch (failure: FirebaseFunctionsException) {
+        throw failure.toAppException()
+    }
+
+    /** פרטי קישור הזמנה, להצגה לפני ההצטרפות (מסך 16). */
+    override suspend fun getInviteLink(token: String): InviteLink? {
+        val doc = db.collection("inviteLinks").document(token).get().await()
+        return InviteLink(token, doc.getString("listId") ?: return null, doc.getString("listName").orEmpty(),
+            doc.getString("ownerName").orEmpty(), doc.getLong("itemCount")?.toInt() ?: 0,
+            (doc.get("memberNames") as? List<*>)?.filterIsInstance<String>().orEmpty(), doc.millis("createdAt"),
+            doc.getBoolean("active") == true, if (doc.getString("role") == "VIEWER") Role.VIEWER else Role.EDITOR)
+    }
+
+    /** יצירת קישור הזמנה. [role]: עריכה (EDITOR) או צפייה בלבד (VIEWER) (מסך 15). */
+    override suspend fun invitation(listId: String, role: String) =
+        call("createInviteLink", "listId" to listId, "role" to role)["url"] as String
+
+    /** ביטול קישור ההזמנה של התפקיד הזה. */
+    override suspend fun revoke(listId: String, role: String) =
+        call("cancelInviteLink", "listId" to listId, "role" to role)["cancelled"] == true
+    override suspend fun createInviteLink(listId: String) = invitation(listId, "EDITOR")
+    override suspend fun cancelInviteLink(listId: String) = revoke(listId, "EDITOR")
+
+    /** הצטרפות לרשימה דרך קישור. מחזירה את מזהה הרשימה (מסך 16). */
+    override suspend fun joinList(token: String) = call("joinList", "token" to token)["listId"] as String
+
+    /** הסרת משתתפת מהרשימה, לבעלת הרשימה בלבד (מסך 18). */
+    override suspend fun removeMember(listId: String, memberUid: String) =
+        call("removeMember", "listId" to listId, "memberUid" to memberUid)["removed"] == true
+
+    /** מחיקת חשבון: הפונקציה בשרת עוד לא קיימת. */
+    override suspend fun deleteAccount(): Boolean = throw UnsupportedOperationException("Account deletion unavailable")
 
     /** המשתמשת המחוברת ב-Firebase Authentication (משימה 12). */
     override fun currentUid(): String? = auth.currentUser?.uid
@@ -60,9 +144,9 @@ class FirestoreDataSource(
     override suspend fun saveUser(user: User) {
         val doc = users.document(user.uid)
         if (doc.get().await().exists()) {
-            doc.update("displayName", user.displayName).logIfFailed("updateUser")
+            doc.update("displayName", user.displayName).awaitOrOffline("updateUser")
         } else {
-            doc.set(newUserData(user, FieldValue.serverTimestamp())).logIfFailed("createUser")
+            doc.set(newUserData(user, FieldValue.serverTimestamp())).awaitOrOffline("createUser")
         }
     }
 
@@ -148,7 +232,7 @@ class FirestoreDataSource(
                 "lastCheapestTotal" to null,
                 "lastBudget" to null,
             ),
-        ).logIfFailed("createList") // 3. לא מחכים לשרת: נשמר בטלפון מיד, נשלח כשיש אינטרנט
+        ).awaitOrOffline("createList") // 3. נשמר בטלפון מיד, ונשלח לשרת כשיש אינטרנט
 
         val now = System.currentTimeMillis()
         return ShoppingList( // 4. מחזירים למסך את הרשימה החדשה
@@ -165,7 +249,7 @@ class FirestoreDataSource(
     override suspend fun renameList(listId: String, name: String) {
         lists.document(listId)
             .update(mapOf("name" to name, "updatedAt" to FieldValue.serverTimestamp()))
-            .logIfFailed("renameList")
+            .awaitOrOffline("renameList")
     }
 
     // ---------- שלב 4: פריטים ----------
@@ -195,7 +279,7 @@ class FirestoreDataSource(
                 "addedAt" to FieldValue.serverTimestamp(),
                 "updatedAt" to FieldValue.serverTimestamp(),
             ),
-        ).logIfFailed("addItem")
+        ).awaitOrOffline("addItem")
         return item.copy(id = doc.id)
     }
 
@@ -208,12 +292,12 @@ class FirestoreDataSource(
                     "note" to item.note,
                     "updatedAt" to FieldValue.serverTimestamp(),
                 ),
-            ).logIfFailed("updateItem")
+            ).awaitOrOffline("updateItem")
     }
 
     /** מחיקת פריט מהרשימה (מסך 08). */
     override suspend fun deleteItem(listId: String, itemId: String) {
-        items(listId).document(itemId).delete().logIfFailed("deleteItem")
+        items(listId).document(itemId).delete().awaitOrOffline("deleteItem")
     }
 
     // ---------- משימה 21: סנכרון בזמן אמת ----------
@@ -247,12 +331,94 @@ class FirestoreDataSource(
         awaitClose { registration.remove() } // 4. כשהמסך נסגר מפסיקים להאזין
     }
 
+    // ---------- משימה 40: השוואה אמיתית מול השרת ----------
+
+    /** התיקייה של ההשוואות ב-Firestore. */
+    private val comparisons = db.collection("comparisons")
+
     /**
-     * כתיבה בלי לחכות לשרת: Firestore שומר את השינוי בטלפון מיד, ושולח אותו לשרת כשיש חיבור.
-     * כך אפשר לערוך גם בלי אינטרנט. אם השרת דוחה את הכתיבה, היא נרשמת ביומן (Logcat).
+     * יוצרת מסמך השוואה חדש במצב "ממתינה" ומחזירה את המזהה שלו.
+     * הפונקציה בשרת קוראת את המסמך הזה, ולכן כאן מחכים שהוא באמת יגיע לשרת.
      */
-    private fun Task<Void>.logIfFailed(action: String) {
+    override suspend fun createComparison(
+        listId: String,
+        requestedBy: String,
+        mode: ComparisonMode,
+        budget: Int?,
+    ): String {
+        val doc = comparisons.document() // 1. דף חדש בתיקייה comparisons, עם מזהה אקראי
+        doc.set( // 2. כותבים בדף את פרטי הבקשה
+            mapOf(
+                "listId" to listId,                          // איזו רשימה משווים
+                "requestedBy" to requestedBy,                // מי ביקשה
+                "mode" to mode.name,                         // לפי רשימה או לפי תקציב
+                "budget" to budget,                          // התקציב, או ריק בהשוואה לפי רשימה
+                "status" to "PENDING",                       // ממתינה: השרת עוד לא התחיל
+                "step" to 0,                                 // עוד אין שלב
+                "result" to null,                            // עוד אין תוצאה
+                "error" to null,
+                "computeTimeMs" to null,
+                "createdAt" to FieldValue.serverTimestamp(),
+            ),
+        ).await() // 3. מחכים לשרת: בלי המסמך השרת לא יכול לחשב
+        return doc.id // 4. המזהה, כדי לקרוא לשרת ולהאזין לשלבים
+    }
+
+    /**
+     * קוראת לפונקציה compareBasket בשרת: "תחשבי את ההשוואה הזאת".
+     * מחזירה DONE כשהחישוב הסתיים. אם השרת מסרב, נזרקת שגיאה עם הסיבה שלו.
+     */
+    override suspend fun compareBasket(listId: String, comparisonId: String): ComparisonStatus {
+        try {
+            functions.getHttpsCallable("compareBasket") // 1. "הטלפון" לפונקציה בשרת
+                .call(mapOf("listId" to listId, "comparisonId" to comparisonId)) // 2. שולחים איזו רשימה ואיזה טופס
+                .await() // 3. מחכים עד שהשרת מסיים לחשב
+            return ComparisonStatus.DONE
+        } catch (e: FirebaseFunctionsException) {
+            throw e.toAppException() // 4. השרת סירב: מתרגמים את הסיבה שלו לקוד שהמסכים מכירים
+        }
+    }
+
+    /** השוואה אחת לפי המזהה שלה (מסך 13), או null אם היא לא קיימת. */
+    override suspend fun getComparison(comparisonId: String): Comparison? {
+        val doc = comparisons.document(comparisonId).get().await()
+        return doc.data?.let { comparisonFromData(doc.id, it, ::timestampMillis) }
+    }
+
+    /**
+     * מאזינה למסמך ההשוואה (מסך 12): בכל פעם שהשרת מקדם שלב (1, 2, 3, 4),
+     * ובסוף כשהוא כותב "הסתיים" או "נכשל", הגרסה החדשה נשלחת לצינור.
+     */
+    override fun observeComparison(comparisonId: String): Flow<Comparison?> = callbackFlow { // 1. "צינור" של עדכונים
+        val registration = comparisons.document(comparisonId)
+            .addSnapshotListener { snapshot, error -> // 2. "תודיעי לי על כל שינוי בטופס הזה"
+                if (error != null) {
+                    close(error)
+                    return@addSnapshotListener
+                }
+                trySend(snapshot?.data?.let { comparisonFromData(snapshot.id, it, ::timestampMillis) }) // 3. המצב החדש נשלח לצינור
+            }
+        awaitClose { registration.remove() } // 4. כשהמסך נסגר מפסיקים להאזין
+    }
+
+    /**
+     * השרת שולח את סיבת הסירוב בשדה reason, למשל LIST_EMPTY (רשימה ריקה).
+     * סיבה שהאפליקציה מכירה הופכת לקוד שגיאה שלנו; אחרת השגיאה המקורית נשארת.
+     */
+    private fun FirebaseFunctionsException.toAppException(): Exception {
+        val reason = (details as? Map<*, *>)?.get("reason") as? String
+        val code = ErrorCode.entries.firstOrNull { it.name == reason }
+        return if (code != null) AppException(code) else this
+    }
+
+    /**
+     * כתיבה שעובדת גם בלי אינטרנט: Firestore שומר את השינוי בטלפון מיד, ושולח אותו כשיש חיבור.
+     * מחכים לאישור מהשרת עד [ONLINE_WAIT_MS]. אם השרת דחה, השגיאה מגיעה למסך;
+     * אם אין תשובה (אין אינטרנט), ממשיכים, והשינוי יישלח לבד אחר כך.
+     */
+    private suspend fun Task<Void>.awaitOrOffline(action: String) {
         addOnFailureListener { Log.w(TAG, "$action failed", it) }
+        withTimeoutOrNull(ONLINE_WAIT_MS) { await() }
     }
 
     // ---------- המרה מדף ב-Firestore לאובייקט שלנו ----------
@@ -301,6 +467,9 @@ class FirestoreDataSource(
 
     private companion object {
         const val TAG = "FirestoreDataSource"
+
+        /** כמה זמן מחכים לאישור מהשרת לפני שממשיכים במצב לא מקוון. */
+        const val ONLINE_WAIT_MS = 2_000L
 
         /** המספר המרבי של מזהים בשאילתת whereIn אחת ב-Firestore. */
         const val MAX_IDS_PER_QUERY = 30

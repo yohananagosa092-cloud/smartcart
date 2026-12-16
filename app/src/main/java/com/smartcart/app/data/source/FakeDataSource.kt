@@ -16,6 +16,7 @@ import com.smartcart.app.data.model.Product
 import com.smartcart.app.data.model.Role
 import com.smartcart.app.data.model.ShoppingList
 import com.smartcart.app.data.model.User
+import com.smartcart.app.data.repository.ProductRepository
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -45,9 +46,17 @@ class FakeDataSource(
     private val items = mutableMapOf<String, MutableMap<String, ListItem>>()   // listId → פריטים
     private val members = mutableMapOf<String, MutableMap<String, Member>>()  // listId → משתתפות
     private val inviteLinks = mutableMapOf<String, InviteLink>()
+    private val pendingInvitees = mutableMapOf<String, String>()
     private val comparisons = mutableMapOf<String, Comparison>()
     private val products: Map<String, Product>
     private val chains: List<Chain>
+
+    /**
+     * מונה שינויים (משימה 21): כל כתיבה מגדילה אותו (notifyChanged), וכל מי שמאזין מקבל את המצב החדש.
+     * כך נתוני הדמה מתנהגים כמו Firestore, שמודיע על כל שינוי.
+     * חייב להיות מוגדר לפני ה-init: ב-Kotlin השדות נוצרים לפי הסדר בקובץ, ו-seedDemo כבר משתמש בו.
+     */
+    private val changes = MutableStateFlow(0)
 
     init {
         val now = now()
@@ -99,6 +108,7 @@ class FakeDataSource(
         notifyChanged()
     }
 
+
     // ---------- items ----------
 
     override suspend fun getItems(listId: String): List<ListItem> {
@@ -113,13 +123,24 @@ class FakeDataSource(
     }
 
     override suspend fun updateItem(listId: String, item: ListItem) {
+        updateStoredItem(listId, item.id) { item }
+    }
+
+    override suspend fun updateItemQuantity(listId: String, item: ListItem) {
+        updateStoredItem(listId, item.id) { it.copy(quantity = item.quantity) }
+    }
+
+    override suspend fun updateItemNote(listId: String, item: ListItem) {
+        updateStoredItem(listId, item.id) { it.copy(note = item.note) }
+    }
+
+    private suspend fun updateStoredItem(listId: String, itemId: String, update: (ListItem) -> ListItem) {
         network()
         requireMember(listId)
         val listItems = items.getValue(listId)
-        if (item.id in listItems) {
-            listItems[item.id] = item.copy(updatedAt = now())
-            onItemWritten(listId)
-        }
+        val stored = listItems[itemId] ?: return
+        listItems[itemId] = update(stored).copy(updatedAt = now())
+        onItemWritten(listId)
     }
 
     override suspend fun deleteItem(listId: String, itemId: String) {
@@ -130,12 +151,6 @@ class FakeDataSource(
 
     // ---------- משימה 21: סנכרון בזמן אמת ----------
 
-    /**
-     * מונה שינויים: כל כתיבה מגדילה אותו (notifyChanged), וכל מי שמאזין מקבל את המצב החדש.
-     * כך נתוני הדמה מתנהגים כמו Firestore, שמודיע על כל שינוי.
-     */
-    private val changes = MutableStateFlow(0)
-
     private fun notifyChanged() = changes.update { it + 1 }
 
     override fun observeList(listId: String): Flow<ShoppingList?> =
@@ -143,6 +158,9 @@ class FakeDataSource(
 
     override fun observeItems(listId: String): Flow<List<ListItem>> =
         changes.map { items[listId]?.values?.sortedBy { it.addedAt }.orEmpty() }.distinctUntilChanged()
+
+    override fun observeComparison(comparisonId: String): Flow<Comparison?> =
+        changes.map { comparisons[comparisonId] }.distinctUntilChanged()
 
     // ---------- members ----------
 
@@ -156,7 +174,8 @@ class FakeDataSource(
     override suspend fun searchProducts(prefix: String, limit: Int): List<Product> {
         network()
         return products.values
-            .filter { product -> product.name.lowercase().split(" ").any { it.startsWith(prefix) } }
+            // מפרקים את השם למילים כמו ingestPrices, כדי שהדמה יתנהג כמו הקטלוג האמיתי
+            .filter { product -> ProductRepository.wordsOf(product.name).any { it.startsWith(prefix) } }
             .take(limit)
     }
 
@@ -218,9 +237,10 @@ class FakeDataSource(
             throw AppException(ErrorCode.NOT_MEMBER)
         }
         comparisons[comparisonId] = comparison.copy(status = ComparisonStatus.RUNNING, step = 1)
+        notifyChanged()
         network()
 
-        val listItems = items[listId]?.values?.toList().orEmpty()
+        val listItems = items[listId]?.values.orEmpty().filter { it.barcode.isNotBlank() }
         if (listItems.isEmpty()) failComparison(comparisonId, ErrorCode.LIST_EMPTY)
         if (comparison.mode == ComparisonMode.BUDGET && (comparison.budget ?: 0) !in 1..10_000) {
             failComparison(comparisonId, ErrorCode.INVALID_BUDGET)
@@ -272,6 +292,28 @@ class FakeDataSource(
 
     override suspend fun joinList(token: String): String {
         network()
+        return joinLinkedList(token)
+    }
+
+    override suspend fun pendingInvitations(): List<InviteLink> {
+        network()
+        val uid = requireUid()
+        return pendingInvitees.filterValues { it == uid }.keys.mapNotNull { token ->
+            inviteLinks[token]?.takeIf { link -> link.active && lists[link.listId]?.let { uid !in it.memberUids } == true }
+        }.sortedByDescending { it.createdAt }
+    }
+
+    override suspend fun respondToPendingInvitation(token: String, accept: Boolean): String? {
+        network()
+        if (pendingInvitees[token] != requireUid() || inviteLinks[token]?.active != true) {
+            throw AppException(ErrorCode.LINK_NOT_FOUND)
+        }
+        val listId = if (accept) joinLinkedList(token) else null
+        pendingInvitees.remove(token)
+        return listId
+    }
+
+    private fun joinLinkedList(token: String): String {
         val uid = requireUid()
         val link = inviteLinks[token] ?: throw AppException(ErrorCode.LINK_NOT_FOUND)
         if (!link.active) throw AppException(ErrorCode.LINK_CANCELLED)
@@ -463,6 +505,16 @@ class FakeDataSource(
     private fun seedDemo(now: Long) {
         users[FakeData.DEMO_UID] = User(FakeData.DEMO_UID, FakeData.DEMO_EMAIL, FakeData.DEMO_NAME, now)
         val list = insertList("קניות לשבת", FakeData.DEMO_UID, now)
+        val inviter = User("demo_inviter", "inviter@smartcart.test", "יסכה", now)
+        users[inviter.uid] = inviter
+        val invitationList = insertList("ארוחת שבת", inviter.uid, now)
+        val token = "demo-pending-invitation"
+        inviteLinks[token] = InviteLink(
+            token, invitationList.id, invitationList.name, inviter.displayName, invitationList.itemCount,
+            listOf(inviter.displayName), now, active = true,
+        )
+        pendingInvitees[token] = FakeData.DEMO_UID
+        lists[invitationList.id] = invitationList.copy(inviteToken = token)
         listOf("0000000000017" to 2, "0000000000024" to 1, "0000000000031" to 1, "0000000000086" to 1)
             .forEach { (barcode, quantity) ->
                 insertItem(

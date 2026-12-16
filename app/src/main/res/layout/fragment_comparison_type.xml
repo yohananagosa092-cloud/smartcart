@@ -1,32 +1,22 @@
-<?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:padding="24dp"
-    tools:context=".ui.compare.ComparisonTypeFragment">
-
-    <TextView
-        android:id="@+id/screen_title"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:textAlignment="viewStart"
-        android:textAppearance="?attr/textAppearanceHeadlineSmall" />
-
-    <TextView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:layout_marginBottom="16dp"
-        android:text="@string/skeleton_note"
-        android:textAlignment="viewStart" />
-
-    <Button
-        android:id="@+id/btn_to_comparing"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:text="@string/btn_comparison_type_to_comparing" />
-
-</LinearLayout>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:layoutDirection="rtl" android:fillViewport="true">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:padding="24dp">
+        <com.google.android.material.button.MaterialButton android:id="@+id/flow_back" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:text="@string/flow_back" style="@style/Widget.SmartCart.Button.Secondary"  />
+        <TextView android:id="@+id/comparison_type_heading" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:text="@string/comparison_type_heading" android:textAppearance="@style/TextAppearance.SmartCart.Headline" />
+        <TextView android:id="@+id/mode_help" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:text="@string/mode_help" android:textAppearance="@style/TextAppearance.SmartCart.Body" />
+        <TextView android:id="@+id/comparison_list" android:layout_width="match_parent" android:layout_height="wrap_content" android:textAppearance="@style/TextAppearance.SmartCart.TitleMedium" android:layout_marginVertical="12dp"/>
+        <RadioGroup android:id="@+id/modes" android:layout_width="match_parent" android:layout_height="wrap_content">
+        <RadioButton android:id="@+id/mode_list" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:text="@string/mode_list"  />
+        <RadioButton android:id="@+id/mode_budget" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:text="@string/mode_budget"  />
+        </RadioGroup>
+        <LinearLayout android:id="@+id/budget_panel" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+        <TextView android:id="@+id/amount_description" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:text="@string/amount_description" android:textAppearance="@style/TextAppearance.SmartCart.Body" />
+        <EditText android:id="@+id/comparison_amount" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:inputType="number" android:maxLength="6" android:minHeight="48dp" android:saveEnabled="false" />
+        <com.google.android.material.chip.ChipGroup android:id="@+id/quick_amounts" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp"  />
+        </LinearLayout>
+        <TextView android:id="@+id/mode_error" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:textAppearance="@style/TextAppearance.SmartCart.Body" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/btn_to_comparing" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:text="@string/btn_to_comparing" style="@style/Widget.SmartCart.Button.Primary"  />
+    </LinearLayout>
+</ScrollView>

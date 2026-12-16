@@ -1,0 +1,14 @@
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:fillViewport="true" android:layoutDirection="rtl" android:background="@color/sc_bg">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:padding="24dp">
+        <com.google.android.material.button.MaterialButton android:id="@+id/flow_back"
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="@string/flow_back" style="@style/Widget.SmartCart.Button.Secondary"/>
+        <TextView android:id="@+id/flow_heading" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:textAppearance="@style/TextAppearance.SmartCart.Headline"/>
+        <LinearLayout android:id="@+id/flow_content" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:orientation="vertical"/>
+    </LinearLayout>
+</ScrollView>

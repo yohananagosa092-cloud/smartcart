@@ -36,6 +36,16 @@ class AuthRepositoryTest {
     }
 
     @Test
+    fun resetPasswordValidatesAndTrimsBeforeMakingTheRequest() = runBlocking<Unit> {
+        assertEquals(ErrorCode.INVALID_EMAIL, errorOf(auth.resetPassword("incorrect")))
+        assertTrue(service.requestedResetEmails.isEmpty())
+
+        auth.resetPassword("  example@example.invalid  ").getOrThrow()
+
+        assertEquals(listOf("example@example.invalid"), service.requestedResetEmails)
+    }
+
+    @Test
     fun verificationIsCheckedAgainstTheServer() = runBlocking<Unit> {
         auth.signUp("יסכה", "yiska@test.com", "12345678").getOrThrow()
         assertFalse(auth.checkEmailVerified().getOrThrow())
@@ -43,6 +53,19 @@ class AuthRepositoryTest {
         service.verifyEmail("yiska@test.com")
 
         assertTrue(auth.checkEmailVerified().getOrThrow())
+    }
+
+    @Test
+    fun correctingAnEmailDeletesOnlyAnUnverifiedAccount() = runBlocking<Unit> {
+        val email = "yiska@test.com"
+        auth.signUp("יסכה", email, "12345678").getOrThrow()
+        auth.deleteUnverifiedAccount().getOrThrow()
+        assertNull(auth.currentUser())
+
+        auth.signUp("יסכה", email, "12345678").getOrThrow()
+        service.verifyEmail(email)
+        assertEquals(ErrorCode.ALREADY_VERIFIED, errorOf(auth.deleteUnverifiedAccount()))
+        assertEquals(email, auth.currentUser()?.email)
     }
 
     @Test

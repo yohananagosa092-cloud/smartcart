@@ -56,7 +56,7 @@ export interface ShoppingListDoc {
   name: string;
   ownerUid: string;
   memberUids: string[]; // includes ownerUid
-  lastBudget: number | null; // whole ₪, 1–10,000; last budget used in a comparison
+  lastBudget: number | null; // whole ₪, 1–10,000; null after a LIST comparison
   inviteToken: string | null; // token of the active inviteLinks doc
   itemCount: number; // written by onItemWritten
   createdAt: Timestamp;
@@ -80,7 +80,7 @@ export interface ItemDoc {
 
 // ---------- shoppingLists/{listId}/members/{uid} ----------
 
-export type MemberRole = "OWNER" | "EDITOR";
+export type MemberRole = "OWNER" | "EDITOR" | "VIEWER";
 
 export interface MemberDoc {
   role: MemberRole;

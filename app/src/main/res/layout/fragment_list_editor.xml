@@ -1,53 +1,87 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:padding="24dp"
-    tools:context=".ui.lists.ListEditorFragment">
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:layoutDirection="rtl" android:fillViewport="true">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingHorizontal="24dp" android:paddingBottom="24dp">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:minHeight="72dp">
+        <com.google.android.material.button.MaterialButton android:id="@+id/list_back" style="@style/Widget.SmartCart.Button.Secondary" android:layout_width="36dp" android:layout_height="48dp" android:minWidth="0dp" android:padding="0dp" android:textDirection="ltr" android:text="@string/sc_screen_chevron" android:textSize="28sp" android:contentDescription="@string/list_back" />
+        <TextView android:id="@+id/list_title" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="@string/list_editor_title"
+        android:fontFamily="@font/rubik_bold" android:textFontWeight="700" android:textAppearance="@style/TextAppearance.SmartCart.Headline"  />
+    </LinearLayout>
+    <View android:layout_width="match_parent" android:layout_height="1dp" android:background="@color/sc_line" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
+        <com.google.android.material.button.MaterialButton android:id="@+id/editor_share" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        style="@style/Widget.SmartCart.Button.Secondary" android:text="@string/list_share"  />
+        <Space android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1"/>
+        <ImageButton android:id="@+id/editor_menu" android:layout_width="48dp" android:layout_height="48dp"
+            android:src="@drawable/sc_more_vertical" app:tint="@color/sc_mint_primary"
+            android:background="?attr/selectableItemBackgroundBorderless" android:contentDescription="@string/list_menu" />
+    </LinearLayout>
+    <com.google.android.material.card.MaterialCardView android:id="@+id/editor_actions"
+        style="@style/Widget.SmartCart.Card" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginBottom="16dp" android:visibility="gone">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+            <com.google.android.material.button.MaterialButton android:id="@+id/editor_rename_action"
+                style="@style/Widget.SmartCart.Button.Secondary" android:layout_width="match_parent"
+                android:layout_height="48dp" android:gravity="start|center_vertical"
+                android:text="@string/list_rename" android:textColor="@color/sc_ink" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/editor_delete_action"
+                style="@style/Widget.SmartCart.Button.Secondary" android:layout_width="match_parent"
+                android:layout_height="48dp" android:gravity="start|center_vertical"
+                android:text="@string/list_delete" android:textColor="@color/sc_warn_coral" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/editor_budget_action"
+                style="@style/Widget.SmartCart.Button.Secondary" android:layout_width="match_parent"
+                android:layout_height="48dp" android:gravity="start|center_vertical" android:text="@string/budget_title" />
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
+    <LinearLayout android:id="@+id/editor_note_panel"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:layout_marginTop="16dp" android:layout_marginBottom="24dp"
+        android:visibility="gone">
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="@string/list_note_heading" android:textAppearance="@style/TextAppearance.SmartCart.TitleLarge" />
+        <TextView android:id="@+id/editor_note_product" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:layout_marginTop="24dp"
+            android:labelFor="@id/editor_note_input" android:textAppearance="@style/TextAppearance.SmartCart.Body" />
+        <com.google.android.material.textfield.TextInputLayout style="@style/Widget.SmartCart.Input"
+            android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp"
+            android:hint="@string/list_note">
+            <com.google.android.material.textfield.TextInputEditText android:id="@+id/editor_note_input"
+                style="@style/Widget.SmartCart.Input.EditText" android:inputType="textCapSentences|textMultiLine"
+                android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="4" />
+        </com.google.android.material.textfield.TextInputLayout>
+        <com.google.android.material.button.MaterialButton android:id="@+id/editor_note_save"
+            style="@style/Widget.SmartCart.Button.Primary" android:layout_width="match_parent"
+            android:layout_height="56dp" android:layout_marginTop="40dp" android:text="@string/list_note_save" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/editor_note_cancel"
+            style="@style/Widget.SmartCart.Button.Secondary" android:layout_width="match_parent"
+            android:layout_height="48dp" android:text="@string/sc_cancel" />
+    </LinearLayout>
+    <com.google.android.material.card.MaterialCardView android:id="@+id/editor_budget" android:layout_width="match_parent" android:layout_height="wrap_content" style="@style/Widget.SmartCart.Card"
+        app:cardBackgroundColor="@color/sc_mint_soft" android:visibility="gone">
+    <LinearLayout android:id="@+id/editor_budget_body" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" >
+        <TextView android:id="@+id/editor_budget_label" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/list_budget"
+        android:textAppearance="@style/TextAppearance.SmartCart.TitleMedium"  /><TextView android:id="@+id/editor_budget_left" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/list_budget_left"
+        android:textAppearance="@style/TextAppearance.SmartCart.Caption"  />
+    </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
+    <com.google.android.material.button.MaterialButton android:id="@+id/editor_members" android:layout_width="match_parent" android:layout_height="wrap_content"
+        style="@style/Widget.SmartCart.Button.Secondary" android:text="@string/list_members"
+        android:gravity="start|center_vertical" android:textColor="@color/sc_ink_soft" />
+    <TextView android:id="@+id/editor_status" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/list_loading"
+        android:textAppearance="@style/TextAppearance.SmartCart.Body"  />
+    <TextView android:id="@+id/editor_empty_detail" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:layout_marginTop="24dp" android:textColor="@color/sc_ink_soft"
+        android:textAppearance="@style/TextAppearance.SmartCart.Body" android:visibility="gone"
+        android:text="@string/editor_empty_explanation" />
+    <LinearLayout android:id="@+id/editor_items" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" >
 
-    <TextView
-        android:id="@+id/screen_title"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:textAlignment="viewStart"
-        android:textAppearance="?attr/textAppearanceHeadlineSmall" />
-
-    <TextView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:layout_marginBottom="16dp"
-        android:text="@string/skeleton_note"
-        android:textAlignment="viewStart" />
-
-    <Button
-        android:id="@+id/btn_to_add_products"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:text="@string/btn_list_editor_to_add_products" />
-
-    <Button
-        android:id="@+id/btn_to_share_list"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:text="@string/btn_list_editor_to_share_list" />
-
-    <Button
-        android:id="@+id/btn_to_members"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:text="@string/btn_list_editor_to_members" />
-
-    <Button
-        android:id="@+id/btn_to_comparison_type"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:text="@string/btn_list_editor_to_comparison_type" />
-
-</LinearLayout>
+    </LinearLayout>
+    <com.google.android.material.button.MaterialButton android:id="@+id/editor_add" android:layout_width="match_parent" android:layout_height="wrap_content"
+        style="@style/Widget.SmartCart.Button.Secondary" android:text="@string/list_add" android:layout_marginTop="28dp" />
+    <com.google.android.material.button.MaterialButton android:id="@+id/editor_compare" android:layout_width="match_parent" android:layout_height="wrap_content"
+        style="@style/Widget.SmartCart.Button.Primary" android:fontFamily="@font/rubik_semibold" android:textFontWeight="600"
+        android:text="@string/list_compare" android:layout_marginTop="22dp" android:backgroundTint="@color/sc_compare_button" />
+    </LinearLayout>
+</ScrollView>

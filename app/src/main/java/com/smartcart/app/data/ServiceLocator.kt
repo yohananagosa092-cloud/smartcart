@@ -2,6 +2,7 @@ package com.smartcart.app.data
 
 import android.content.Context
 import com.smartcart.app.data.auth.AuthRepository
+import com.smartcart.app.data.auth.AuthService
 import com.smartcart.app.data.auth.FirebaseAuthService
 import com.smartcart.app.data.local.AppDatabase
 import com.smartcart.app.data.repository.CacheRepository
@@ -17,21 +18,30 @@ import com.smartcart.app.data.source.FirestoreDataSource
 
 /**
  * המקום היחיד שבו נבחר מקור הנתונים, ומכאן ה-ViewModels מקבלים את ה-Repositories.
- * כרגע זה מקור הנתונים המדומה. כשהחיבור ל-Firebase יהיה מוכן, מחליפים כאן שורה אחת.
+ * המתג [USE_FIRESTORE] בוחר בין Firestore לבין מקור הנתונים המדומה, בשורה אחת.
  */
 object ServiceLocator {
 
     /**
-     * true = הפרופיל, הרשימות, הפריטים, קטלוג המוצרים והרשתות מגיעים מ-Firestore (משימות 18, 31);
-     * ההשוואה והשיתוף עדיין מנתוני הדמה.
-     * כבוי עד ששני דברים מוכנים בפרויקט (של הודיה): כללי האבטחה (משימה 28) פרוסים,
-     * כי בלעדיהם Firestore דוחה כל קריאה וכתיבה; ו-ingestPrices רצה ומילאה את products ו-chains,
-     * אחרת החיפוש בקטלוג יחזיר תוצאות ריקות. כשהם מוכנים, משנים כאן ל-true.
+     * true = כל הנתונים מגיעים מ-Firebase, כולל ההשוואה והשיתוף.
+     * הודלק באינטגרציה 1 (07.12.2026). false = הכל מנתוני הדמה, למשל לעבודה בלי אינטרנט.
      */
-    private const val USE_FIRESTORE = false
+    private const val USE_FIRESTORE = true
 
+    /** מקור נתונים ושירות אימות שבדיקות המכשיר מכניסות במקום האמיתיים. באפליקציה עצמה הם null. */
+    private var sourceOverride: DataSource? = null
+    private var authOverride: AuthService? = null
+
+    // lazy: נוצר רק בפעם הראשונה שצריך אותו, ואז כולם משתמשים באותו אחד
     private val dataSource: DataSource by lazy {
-        if (USE_FIRESTORE) FirestoreDataSource(demo = FakeDataSource()) else FakeDataSource()
+        sourceOverride ?: if (USE_FIRESTORE) FirestoreDataSource() else FakeDataSource()
+    }
+
+    /** לבדיקות מכשיר בלבד: מחליפה את Firebase בנתוני דמה. קוראים לה לפני שהמסך הראשון נפתח. */
+    @androidx.annotation.VisibleForTesting
+    fun installTestSource(source: DataSource, auth: AuthService) {
+        authOverride = auth
+        sourceOverride = source
     }
 
     /** ה-Context של האפליקציה. SmartCartApp מכניסה אותו כשהאפליקציה נפתחת. */
@@ -41,14 +51,23 @@ object ServiceLocator {
         appContext = context.applicationContext
     }
 
-    /** מסד הנתונים שבטלפון (Room, משימה 24). נפתח רק בפעם הראשונה שצריך אותו. */
-    private val database by lazy { AppDatabase.create(appContext) }
-
-    /** המוצרים האחרונים והיסטוריית החיפוש (משימה 24). */
-    val cacheRepository by lazy { CacheRepository(database.cacheDao()) }
+    /**
+     * המטמון שבטלפון (Room, משימה 24): המוצרים האחרונים והיסטוריית החיפוש.
+     * לכל משתמשת יש קובץ משלה, כדי שמי שמתחברת אחריה באותו טלפון לא תראה את החיפושים שלה.
+     */
+    private var opened: Pair<String, AppDatabase>? = null
+    val cacheRepository: CacheRepository
+        @Synchronized get() {
+            val uid = requireNotNull(dataSource.currentUid())
+            if (opened?.first != uid) {
+                opened?.second?.close()
+                opened = uid to AppDatabase.create(appContext, uid)
+            }
+            return CacheRepository(requireNotNull(opened).second.cacheDao())
+        }
 
     /** האימות כבר עובד מול Firebase Authentication של הפרויקט (משימה 12). */
-    val authRepository by lazy { AuthRepository(FirebaseAuthService()) }
+    val authRepository by lazy { AuthRepository(authOverride ?: FirebaseAuthService()) }
 
     val userRepository by lazy { UserRepository(dataSource) }
     val listRepository by lazy { ListRepository(dataSource) }
