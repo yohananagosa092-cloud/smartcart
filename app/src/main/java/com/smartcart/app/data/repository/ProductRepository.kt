@@ -17,9 +17,15 @@ class ProductRepository(private val dataSource: DataSource) {
         if (words.isEmpty() || words.first().length < MIN_QUERY_LENGTH) {
             emptyList()
         } else {
-            dataSource.searchProducts(words.first(), SEARCH_LIMIT).filter { product ->
+            dataSource.searchProducts(words.first(), CANDIDATE_LIMIT).mapNotNull { product ->
                 val nameWords = wordsOf(product.name)
-                words.all { word -> nameWords.any { it.startsWith(word) } }
+                if (words.any { word -> nameWords.none { it.startsWith(word) } }) return@mapNotNull null
+                product to nameWords
+            }.sortedWith(
+                compareByDescending<Pair<Product, List<String>>> { (_, name) -> words.count { it in name } }
+                    .thenByDescending { (_, name) -> name.take(words.size) == words }
+                    .thenBy { (_, name) -> name.indexOfFirst { it.startsWith(words.first()) } }
+            ).take(SEARCH_LIMIT).map { it.first
             }
         }
     }
@@ -35,6 +41,7 @@ class ProductRepository(private val dataSource: DataSource) {
         /** התחיליות בקטלוג מתחילות באורך 2, ולכן החיפוש מתחיל מ-2 תווים. */
         const val MIN_QUERY_LENGTH = 2
         const val SEARCH_LIMIT = 20
+        private const val CANDIDATE_LIMIT = 100
         private val WORD_SEPARATORS = Regex("[^\\p{L}\\p{N}]+")
     }
 }

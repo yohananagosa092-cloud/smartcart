@@ -2,6 +2,10 @@ package com.smartcart.app.ui.lists
 
 import android.os.Bundle
 import android.view.View
+import android.view.ViewGroup
+import android.widget.BaseAdapter
+import android.widget.ListView
+import com.smartcart.app.data.model.Product
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -27,22 +31,36 @@ class AddProductsFragment : Fragment(R.layout.fragment_add_products) {
             findNavController().popBackStack()
             return
         }
-        val tabs = view.findViewById<TabLayout>(R.id.product_tabs)
-        val query = view.findViewById<EditText>(R.id.product_query)
-        val freeName = view.findViewById<EditText>(R.id.product_free_name)
-        val freeQuantity = view.findViewById<EditText>(R.id.product_free_quantity)
-        val freeNote = view.findViewById<EditText>(R.id.product_free_note)
-        val results = view.findViewById<LinearLayout>(R.id.product_results)
-        val status = view.findViewById<TextView>(R.id.product_status)
-        val addFree = view.findViewById<View>(R.id.product_free_add)
-        val fallback = view.findViewById<TextView>(R.id.product_fallback)
-        val freeShortcut = view.findViewById<View>(R.id.product_free_shortcut)
-        val done = view.findViewById<View>(R.id.product_done)
-        val back = view.findViewById<View>(R.id.list_back)
+        val results = view as ListView
+        val header = layoutInflater.inflate(R.layout.product_results_header, results, false)
+        val footer = layoutInflater.inflate(R.layout.product_results_footer, results, false)
+        results.addHeaderView(header, null, false)
+        results.addFooterView(footer, null, false)
+        results.setItemsCanFocus(true)
+        val tabs = header.findViewById<TabLayout>(R.id.product_tabs)
+        val query = header.findViewById<EditText>(R.id.product_query)
+        val freeName = header.findViewById<EditText>(R.id.product_free_name)
+        val freeQuantity = header.findViewById<EditText>(R.id.product_free_quantity)
+        val freeNote = header.findViewById<EditText>(R.id.product_free_note)
+        val status = header.findViewById<TextView>(R.id.product_status)
+        val addFree = header.findViewById<View>(R.id.product_free_add)
+        val fallback = footer.findViewById<TextView>(R.id.product_fallback)
+        val freeShortcut = footer.findViewById<View>(R.id.product_free_shortcut)
+        val done = footer.findViewById<View>(R.id.product_done)
+        val back = header.findViewById<View>(R.id.list_back)
 
-        val more = view.findViewById<TextView>(R.id.load_catalog)
-        val history = view.findViewById<LinearLayout>(R.id.search_history)
-        val free = view.findViewById<View>(R.id.product_free)
+        val more = footer.findViewById<TextView>(R.id.load_catalog)
+        val history = header.findViewById<LinearLayout>(R.id.search_history)
+        val free = header.findViewById<View>(R.id.product_free)
+        val adapter = ProductRows { product ->
+            viewLifecycleOwner.lifecycleScope.launch {
+                if (model.saving.value) return@launch
+                val success = model.add(listId, product)
+                Snackbar.make(view, if (success) R.string.list_write_ok else R.string.list_write_error,
+                    Snackbar.LENGTH_SHORT).show()
+            }
+        }
+        results.adapter = adapter
         more.setOnClickListener { model.browse(false) }
         viewLifecycleOwner.lifecycleScope.launch {
             model.history().forEach { term ->
@@ -58,7 +76,7 @@ class AddProductsFragment : Fragment(R.layout.fragment_add_products) {
         val openFree = View.OnClickListener {
             freeName.setText(query.text)
             free.isVisible = true
-            view.findViewById<View>(R.id.product_search).isVisible = false
+            header.findViewById<View>(R.id.product_search).isVisible = false
             history.isVisible = false
             tabs.isVisible = false
             model.search("")
@@ -70,7 +88,7 @@ class AddProductsFragment : Fragment(R.layout.fragment_add_products) {
             if (!free.isVisible) findNavController().popBackStack() else {
                 free.isVisible = false
                 tabs.isVisible = true
-                view.findViewById<View>(R.id.product_search).isVisible = true
+                header.findViewById<View>(R.id.product_search).isVisible = true
                 model.search(query.text.toString())
             }
         }
@@ -98,11 +116,11 @@ class AddProductsFragment : Fragment(R.layout.fragment_add_products) {
         }
         tabs.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
             override fun onTabSelected(tab: TabLayout.Tab) {
-                view.findViewById<View>(R.id.product_search).isVisible = tab.position == 0
+                header.findViewById<View>(R.id.product_search).isVisible = tab.position == 0
                 free.isVisible = false
                 fallback.isVisible = false
                 freeShortcut.isVisible = false
-                view.findViewById<TextView>(R.id.list_title).setText(
+                header.findViewById<TextView>(R.id.list_title).setText(
                     if (tab.position == 0) R.string.list_add_title else R.string.list_products_title,
                 )
                 if (tab.position == 0) model.search(query.text.toString()) else model.browse(true)
@@ -132,34 +150,47 @@ class AddProductsFragment : Fragment(R.layout.fragment_add_products) {
                         val emptySearch = tabs.selectedTabPosition == 0 && state.empty
                         status.setTextAppearance(if (emptySearch) R.style.TextAppearance_SmartCart_TitleLarge
                             else R.style.TextAppearance_SmartCart_Body)
-                        view.findViewById<View>(R.id.product_empty_detail).isVisible = emptySearch
+                        header.findViewById<View>(R.id.product_empty_detail).isVisible = emptySearch
                         fallback.isVisible = emptySearch
                         freeShortcut.isVisible = tabs.selectedTabPosition == 0 && state.products.isNotEmpty()
                         if (emptySearch) fallback.text = getString(R.string.list_free_from_query, query.text.toString().trim())
-                        results.removeAllViews()
-                        state.products.forEach { product ->
-                            val row = layoutInflater.inflate(R.layout.list_product_row, results, false)
-                            row.findViewById<TextView>(R.id.list_row_name).text = product.name
-                            row.findViewById<TextView>(R.id.list_row_detail).text =
-                                listOf(product.unitDescription, product.barcode).filter(String::isNotBlank).joinToString(" · ")
-                            val add = row.findViewById<View>(R.id.list_row_add)
-                            add.contentDescription = getString(R.string.list_add_product, product.name)
-                            add.setOnClickListener {
-                                viewLifecycleOwner.lifecycleScope.launch {
-                                    if (model.saving.value) return@launch
-                                    val success = model.add(listId, product)
-                                    Snackbar.make(view, if (success) R.string.list_write_ok else R.string.list_write_error,
-                                        Snackbar.LENGTH_SHORT).show()
-                                }
-                            }
-                            results.addView(row)
-                        }
+                        adapter.submit(state.products)
                     }
                 }
                 launch {
                     model.saving.collect { saving -> addFree.isEnabled = !saving }
                 }
             }
+        }
+    }
+
+    private class ProductRows(private val onAdd: (Product) -> Unit) : BaseAdapter() {
+        private var products = emptyList<Product>()
+
+        fun submit(next: List<Product>) {
+            if (products == next) return
+            products = next
+            notifyDataSetChanged()
+        }
+
+        override fun getCount() = products.size
+        override fun getItem(position: Int) = products[position]
+        override fun getItemId(position: Int) = position.toLong()
+
+        override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+            val row = convertView ?: LinearLayout(parent.context).apply {
+                val inset = (24 * resources.displayMetrics.density).toInt()
+                setPadding(inset, 0, inset, 0)
+                View.inflate(context, R.layout.list_product_row, this)
+            }
+            val product = getItem(position)
+            row.findViewById<TextView>(R.id.list_row_name).text = product.name
+            row.findViewById<TextView>(R.id.list_row_detail).text =
+                listOf(product.unitDescription, product.barcode).filter(String::isNotBlank).joinToString(" · ")
+            val add = row.findViewById<View>(R.id.list_row_add)
+            add.contentDescription = row.context.getString(R.string.list_add_product, product.name)
+            add.setOnClickListener { onAdd(product) }
+            return row
         }
     }
 }
