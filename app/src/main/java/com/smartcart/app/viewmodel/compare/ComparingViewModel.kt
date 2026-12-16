@@ -12,6 +12,8 @@ import com.smartcart.app.data.model.ComparisonMode
 import com.smartcart.app.data.model.ComparisonStatus
 import com.smartcart.app.data.repository.ComparisonRepository
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -72,7 +74,10 @@ class ComparingViewModel(
     private fun current() = _state.value ?: ComparingState()
 
     /** המסך קורא לזה כשהוא נפתח, עם הרשימה וההשוואה שמסך 11 יצר. */
-    fun start(listId: String, comparisonId: String) {
+    fun start(listId: String, comparisonId: String, initialBudget: Int = 0) {
+        if (this.listId == listId && this.comparisonId != null) return
+        budget = initialBudget.takeIf { it > 0 }
+        mode = if (budget == null) ComparisonMode.LIST else ComparisonMode.BUDGET
         if (this.comparisonId == comparisonId) return // כבר התחיל (למשל אחרי סיבוב המסך)
         this.listId = listId
         run(comparisonId)
@@ -80,6 +85,7 @@ class ComparingViewModel(
 
     /** "נסי שוב": יוצרת השוואה חדשה עם אותם סוג ותקציב ומתחילה מההתחלה. */
     fun retry() {
+        if (current().error == null) return
         val id = listId ?: return
         _state.value = ComparingState() // מנקים את השגיאה ואת השלבים
         viewModelScope.launch {
@@ -101,22 +107,23 @@ class ComparingViewModel(
         jobs.forEach { it.cancel() } // מפסיקים להאזין להשוואה הקודמת, אם הייתה
 
         // 1. האזנה: בכל שלב חדש המסך מתעדכן
-        val listen = viewModelScope.launch {
-            comparisons.observeComparison(comparisonId).collect { comparison ->
+        val listen = viewModelScope.launch(start = CoroutineStart.LAZY) {
+            comparisons.observeComparison(comparisonId).catch { fail(ErrorCode.NETWORK_ERROR) }.collect { comparison ->
                 if (comparison != null) onUpdate(comparison)
             }
         }
         // 2. קריאה לשרת: מתחילה רק אחרי שההאזנה כבר רצה
-        val call = viewModelScope.launch {
+        val call = viewModelScope.launch(start = CoroutineStart.LAZY) {
             comparisons.runComparison(listId, comparisonId)
                 .onFailure { e -> fail((e as? AppException)?.code ?: ErrorCode.COMPARISON_FAILED) }
         }
         // 3. שעון: אם אחרי 30 שניות אין תוצאה, מציגים שגיאה (מסך 12, רכיב 1)
-        val timer = viewModelScope.launch {
+        val timer = viewModelScope.launch(start = CoroutineStart.LAZY) {
             delay(TIMEOUT_MS)
             if (current().doneComparisonId == null) fail(ErrorCode.COMPARISON_TIMEOUT)
         }
         jobs = listOf(listen, call, timer)
+        jobs.forEach { it.start() }
     }
 
     /** גרסה חדשה של מסמך ההשוואה הגיעה מהשרת. */

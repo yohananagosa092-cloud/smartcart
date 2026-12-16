@@ -1,0 +1,30 @@
+<resources>
+    <string name="lists_create">יצירת רשימה חדשה</string>
+    <string name="lists_status">טוענת רשימות…</string>
+    <string name="lists_retry">נסי שוב</string>
+    <string name="flow_back">חזרה</string>
+    <string name="my_lists_heading">הרשימות שלי</string>
+    <string name="mode_help">איך תרצי להשוות את הסל?</string>
+    <string name="mode_list">לפי רשימת הקניות</string>
+    <string name="mode_budget">לפי תקציב</string>
+    <string name="amount_description">תקציב בשקלים · 1 עד 10,000</string>
+    <string name="btn_to_comparing">התחילי השוואה</string>
+    <string name="comparison_type_heading">בחירת סוג ההשוואה</string>
+    <string name="comparison_retry">נסי שוב</string>
+    <string name="comparing_heading">חישוב ההשוואה</string>
+    <string name="lists_empty">עדיין אין לך רשימות</string>
+    <string name="owned_row">%1$s · %2$d פריטים</string>
+    <string name="mode_empty">הוסיפי פריטים לרשימה לפני ההשוואה</string>
+    <string name="mode_failed">לא ניתן להתחיל את ההשוואה. בדקי את החיבור ונסי שוב.</string>
+    <string name="amount_invalid">הזיני סכום שלם בין 1 ל־10,000</string>
+    <string name="step_wait">ממתינה לתחילת החישוב…</string>
+    <string name="step_running">שלב %1$d מתוך 4</string>
+    <string name="step_failed">ההשוואה נכשלה</string>
+    <string name="step_timeout">לא התקבלה תוצאה בתוך 30 שניות</string>
+    <string name="step_done">החישוב הסתיים</string>
+    <string name="comparison_summary">תוצאות ההשוואה</string>
+    <string name="summary_counts">בסל המשותף %1$d פריטים · חסרים %2$d</string>
+    <string name="summary_price">%1$s · ₪%2$.2f</string>
+    <string name="summary_balance">יתרה מהתקציב · ₪%1$.2f</string>
+    <string name="summary_error">לא ניתן לטעון את התוצאה</string>
+</resources>

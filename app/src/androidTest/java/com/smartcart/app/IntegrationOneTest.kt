@@ -11,7 +11,6 @@ import com.smartcart.app.data.repository.ItemRepository
 import com.smartcart.app.data.repository.ListRepository
 import com.smartcart.app.data.repository.ProductRepository
 import com.smartcart.app.data.repository.UserRepository
-import com.smartcart.app.data.source.FakeDataSource
 import com.smartcart.app.data.source.FirestoreDataSource
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -41,7 +40,7 @@ class IntegrationOneTest {
     private val auth = AuthRepository(FirebaseAuthService())
 
     /** אותן שכבות שהאפליקציה משתמשת בהן כש-USE_FIRESTORE דולק. */
-    private val source = FirestoreDataSource(demo = FakeDataSource(delayMs = 0))
+    private val source = FirestoreDataSource()
     private val users = UserRepository(source)
     private val lists = ListRepository(source)
     private val products = ProductRepository(source)

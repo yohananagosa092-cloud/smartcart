@@ -12,6 +12,16 @@ import kotlinx.coroutines.flow.Flow
 /** הפריטים ברשימה (מסכים 07, 08). */
 class ItemRepository(private val dataSource: DataSource) {
 
+    suspend fun addFreeItem(listId: String, name: String, quantity: Int = 1, note: String = ""): Result<ListItem> = safeCall {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) throw AppException(ErrorCode.INVALID_NAME)
+        val now = System.currentTimeMillis()
+        dataSource.addItem(listId, ListItem(
+            id = "", barcode = "", name = trimmed, quantity = validQuantity(quantity), note = note.trim(),
+            addedBy = dataSource.requireUid(), addedAt = now, updatedAt = now,
+        ))
+    }
+
     suspend fun items(listId: String): Result<List<ListItem>> = safeCall { dataSource.getItems(listId) }
 
     /**
@@ -25,36 +35,23 @@ class ItemRepository(private val dataSource: DataSource) {
      * או מגדילה את הכמות אם המוצר כבר ברשימה.
      */
     suspend fun addProduct(listId: String, product: Product): Result<ListItem> = safeCall {
-        val existing = dataSource.getItems(listId).firstOrNull { it.barcode == product.barcode }
-        if (existing != null) {
-            val updated = existing.copy(quantity = validQuantity(existing.quantity + 1))
-            dataSource.updateItem(listId, updated)
-            updated
-        } else {
-            val now = System.currentTimeMillis()
-            val newItem = ListItem(
-                id = "", // מקור הנתונים נותן את המזהה
-                barcode = product.barcode,
-                name = product.name,
-                quantity = 1,
-                addedBy = dataSource.requireUid(),
-                addedAt = now,
-                updatedAt = now,
-            )
-            dataSource.addItem(listId, newItem)
-        }
+        val now = System.currentTimeMillis()
+        dataSource.addCatalogItem(listId, ListItem(
+            id = "", barcode = product.barcode, name = product.name, quantity = 1,
+            addedBy = dataSource.requireUid(), addedAt = now, updatedAt = now,
+        ))
     }
 
     /** בורר הכמות במסך 08. */
     suspend fun changeQuantity(listId: String, item: ListItem, quantity: Int): Result<ListItem> = safeCall {
         val updated = item.copy(quantity = validQuantity(quantity))
-        dataSource.updateItem(listId, updated)
+        dataSource.updateItemQuantity(listId, updated)
         updated
     }
 
     suspend fun changeNote(listId: String, item: ListItem, note: String): Result<ListItem> = safeCall {
         val updated = item.copy(note = note.trim())
-        dataSource.updateItem(listId, updated)
+        dataSource.updateItemNote(listId, updated)
         updated
     }
 

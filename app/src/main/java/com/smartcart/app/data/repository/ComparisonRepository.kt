@@ -28,7 +28,7 @@ class ComparisonRepository(private val dataSource: DataSource) {
                     budget?.takeIf { it in 1..10_000 } ?: throw AppException(ErrorCode.INVALID_BUDGET)
             }
             // רשימה ריקה: עוצרים כבר במסך 11, בלי ליצור מסמך ובלי לעבור למסך 12
-            if (dataSource.getItems(listId).isEmpty()) throw AppException(ErrorCode.LIST_EMPTY)
+            if (dataSource.getItems(listId).none { it.barcode.isNotBlank() }) throw AppException(ErrorCode.LIST_EMPTY)
             dataSource.createComparison(listId, dataSource.requireUid(), mode, validBudget)
         }
 
@@ -59,7 +59,7 @@ class ComparisonRepository(private val dataSource: DataSource) {
 
     /** מסך 14: כל פריטי הסל המשותף והמחיר של כל אחד מהם ברשת אחת. */
     suspend fun chainBreakdown(listId: String, chain: ChainId): Result<List<PricedItem>> = safeCall {
-        val items = dataSource.getItems(listId)
+        val items = dataSource.getItems(listId).filter { it.barcode.isNotBlank() }
         val products = dataSource.getProducts(items.map { it.barcode }).associateBy { it.barcode }
         items.mapNotNull { item ->
             val prices = products[item.barcode]?.prices

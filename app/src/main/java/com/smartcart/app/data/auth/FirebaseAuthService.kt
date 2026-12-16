@@ -48,11 +48,18 @@ class FirebaseAuthService(
     override suspend fun reloadEmailVerified(): Boolean = call {
         val user = requireUser()
         user.reload().await()
+        if (user.isEmailVerified) user.getIdToken(true).await()
         user.isEmailVerified
     }
 
     override suspend fun sendPasswordReset(email: String) = call {
-        auth.sendPasswordResetEmail(email).await()
+        try {
+            auth.sendPasswordResetEmail(email).await()
+        } catch (error: FirebaseAuthInvalidUserException) {
+            if (error.errorCode != "ERROR_USER_NOT_FOUND" && error.errorCode != "ERROR_USER_DISABLED") {
+                throw error
+            }
+        }
         Unit
     }
 

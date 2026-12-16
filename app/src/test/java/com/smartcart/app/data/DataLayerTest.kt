@@ -21,6 +21,7 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
 import com.smartcart.app.data.source.requireUid
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -35,9 +36,79 @@ class DataLayerTest {
     private val comparisons = ComparisonRepository(source)
     private val sharing = SharingRepository(source)
 
+    @Test
+    fun myListsFiltersByNameSharingAndComparison() = runBlocking {
+        val screen = com.smartcart.app.viewmodel.lists.MyListsViewModel(lists)
+        val own = lists.createList("קניות").getOrThrow()
+        val shared = own.copy(id = "2", name = "שבת", memberUids = own.memberUids + "second", lastComparisonId = "c")
+        val rows = listOf(own, shared)
+        assertEquals(listOf(own), screen.filter(rows, "", 1))
+        assertEquals(listOf(shared), screen.filter(rows, " שב ", 2))
+        assertEquals(listOf(shared), screen.filter(rows, "", 3))
+        assertEquals(0, screen.filter(rows, "שבת", 1).size)
+    }
+
+    @Test
+    fun resultsRequireMatchingListAndDoneStatus() = runBlocking {
+        val vm = com.smartcart.app.viewmodel.compare.ResultsViewModel(comparisons)
+        val list = lists.createList("קניות").getOrThrow()
+        items.addProduct(list.id, product("חלב")).getOrThrow()
+        val id = comparisons.createComparison(list.id, ComparisonMode.BUDGET, 100).getOrThrow()
+        assertNull(vm.result(list.id, id))
+        comparisons.runComparison(list.id, id).getOrThrow()
+        assertNull(vm.result("other", id))
+        assertEquals(5, vm.result(list.id, id)?.totals?.size)
+    }
+
     private suspend fun product(query: String) = products.search(query).getOrThrow().first()
 
     private fun errorOf(result: Result<*>) = (result.exceptionOrNull() as AppException).code
+
+    @Test
+    fun seededDataSourceCanInitializeBeforeFirestoreIsOpened() = runBlocking {
+        val seeded = FakeDataSource(delayMs = 0)
+        val uid = requireNotNull(seeded.currentUid())
+        assertEquals(true, seeded.getListsOwnedBy(uid).isNotEmpty())
+    }
+
+    @Test
+    fun pendingInvitationIsVisibleOnlyToItsRecipientAndCanBeDeclinedOnce() = runBlocking {
+        val seeded = FakeDataSource(delayMs = 0)
+        val invitations = SharingRepository(seeded)
+        val recipient = seeded.signedInUid
+        val invitation = invitations.pendingInvitations().getOrThrow().single()
+        seeded.signedInUid = "other_user"
+        assertEquals(emptyList<Any>(), invitations.pendingInvitations().getOrThrow())
+        assertEquals(ErrorCode.LINK_NOT_FOUND, errorOf(invitations.respondToPendingInvitation(invitation.token, true)))
+        seeded.signedInUid = recipient
+        assertNull(invitations.respondToPendingInvitation(invitation.token, false).getOrThrow())
+        assertEquals(emptyList<Any>(), invitations.pendingInvitations().getOrThrow())
+        assertEquals(ErrorCode.LINK_NOT_FOUND, errorOf(invitations.respondToPendingInvitation(invitation.token, false)))
+    }
+
+    @Test
+    fun ownedListsExcludeOtherAccountsAndRejectSignedOutReads() = runBlocking {
+        val screen = com.smartcart.app.viewmodel.lists.MyListsViewModel(lists)
+        val mine = lists.createList("קניות").getOrThrow()
+        val owner = source.signedInUid
+        source.signedInUid = "another_account"
+        lists.createList("פרטי").getOrThrow()
+        source.signedInUid = owner
+        assertEquals(listOf(mine.id), screen.load().getOrThrow().map { it.id })
+        source.signedInUid = null
+        assertEquals(ErrorCode.NOT_SIGNED_IN, errorOf(screen.load()))
+    }
+
+    @Test
+    fun freeItemIsSavedWithoutABarcodeAndCannotStartAComparison() = runBlocking {
+        val list = lists.createList("קניות").getOrThrow()
+        val free = items.addFreeItem(list.id, "  פטרוזיליה  ").getOrThrow()
+        assertEquals("פטרוזיליה", free.name)
+        assertEquals("", free.barcode)
+        assertEquals(1, free.quantity)
+        assertEquals(listOf(free.id), items.items(list.id).getOrThrow().map { it.id })
+        assertEquals(ErrorCode.LIST_EMPTY, errorOf(comparisons.startComparison(list.id, ComparisonMode.LIST)))
+    }
 
     @Test
     fun addingTheSameProductTwiceIncreasesTheQuantity() = runBlocking {
@@ -72,6 +143,26 @@ class DataLayerTest {
     fun theDemoDataSourceStartsWithItsSampleList() = runBlocking {
         val demo = FakeDataSource(delayMs = 0, seed = true)
         assertTrue(demo.getListsForMember(demo.requireUid()).isNotEmpty())
+    }
+
+    @Test
+    fun editingAStaleRowKeepsTheOtherFieldAndRespectsListOwnership() = runBlocking {
+        val list = lists.createList("קניות").getOrThrow()
+        val original = items.addProduct(list.id, product("חלב")).getOrThrow()
+        assertEquals(true, lists.isOwner(list))
+
+        items.changeQuantity(list.id, original, 3).getOrThrow()
+        items.changeNote(list.id, original, "ללא לקטוז").getOrThrow()
+        val saved = items.items(list.id).getOrThrow().single()
+        assertEquals(3, saved.quantity)
+        assertEquals("ללא לקטוז", saved.note)
+
+        lists.renameList(list.id, "סוף שבוע").getOrThrow()
+        assertEquals("סוף שבוע", lists.getList(list.id).getOrThrow()?.name)
+        items.removeItem(list.id, saved.id).getOrThrow()
+        assertEquals(0, lists.getList(list.id).getOrThrow()?.itemCount)
+        assertEquals(true, lists.deleteList(list.id).getOrThrow())
+        assertNull(lists.getList(list.id).getOrThrow())
     }
 
     @Test

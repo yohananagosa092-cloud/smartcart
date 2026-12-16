@@ -10,6 +10,7 @@ import com.smartcart.app.data.model.ComparisonStatus
 import com.smartcart.app.data.model.IngestStatus
 import com.smartcart.app.data.model.MissingItem
 import com.smartcart.app.data.model.Product
+import com.smartcart.app.data.model.PricedItem
 import com.smartcart.app.data.model.User
 
 // המרה מהנתונים של דף ב-Firestore (Map של שם שדה ← ערך) לאובייקטים של האפליקציה.
@@ -101,6 +102,19 @@ private fun resultFromData(data: Map<*, *>, toMillis: (Any?) -> Long?): Comparis
     totals = chainMap(data["totals"]) { (it as? Number)?.toDouble() },
     cheapestChain = (data["cheapestChain"] as? String)?.let { ChainId.fromId(it) },
     budgetLeft = data["budgetLeft"]?.let { left -> chainMap(left) { (it as? Number)?.toDouble() } },
+    breakdown = chainMap(data["breakdown"]) { raw ->
+        val lines = (raw as? Map<*, *>)?.get("items") as? List<*>
+        lines?.mapNotNull { line ->
+            val row = line as? Map<*, *> ?: return@mapNotNull null
+            PricedItem(
+                row["barcode"] as? String ?: return@mapNotNull null,
+                row["name"] as? String ?: return@mapNotNull null,
+                (row["quantity"] as? Number)?.toInt() ?: return@mapNotNull null,
+                (row["unitPrice"] as? Number)?.toDouble() ?: return@mapNotNull null,
+                (row["cost"] as? Number)?.toDouble() ?: return@mapNotNull null,
+            )
+        }
+    },
     pricesUpdatedAt = chainMap(data["pricesUpdatedAt"]) { toMillis(it) },
 )
 

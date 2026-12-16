@@ -34,6 +34,13 @@ service cloud.firestore {
       return signedIn() && request.auth.uid in get(listPath(listId)).data.memberUids;
     }
 
+    // מי רשאית לשנות פריטים: בעלת הרשימה, או משתתפת בתפקיד EDITOR (לא צפייה בלבד).
+    function canEdit(listId) {
+      let list = get(listPath(listId)).data;
+      return isMember(listId) && (list.ownerUid == request.auth.uid ||
+        get(/databases/$(database)/documents/shoppingLists/$(listId)/members/$(request.auth.uid)).data.role == 'EDITOR');
+    }
+
     // Champs modifiés par une écriture de type update.
     function changedKeys() {
       return request.resource.data.diff(resource.data).affectedKeys();
@@ -112,7 +119,7 @@ service cloud.firestore {
     match /shoppingLists/{listId}/items/{itemId} {
       allow read: if isMember(listId);
 
-      allow create: if isMember(listId)
+      allow create: if canEdit(listId)
         && request.resource.data.keys().hasOnly(
           ['barcode', 'name', 'quantity', 'note', 'addedBy', 'addedAt', 'updatedAt'])
         && request.resource.data.barcode is string
@@ -124,12 +131,12 @@ service cloud.firestore {
         && request.resource.data.addedBy == request.auth.uid;
 
       // Seuls la quantité et la note changent ; le produit lui-même ne change pas.
-      allow update: if isMember(listId)
+      allow update: if canEdit(listId)
         && changedKeys().hasOnly(['quantity', 'note', 'updatedAt'])
         && validQuantity(request.resource.data.quantity)
         && request.resource.data.note is string;
 
-      allow delete: if isMember(listId);
+      allow delete: if canEdit(listId);
     }
 
     // ---------- shoppingLists/{listId}/members/{uid} ----------

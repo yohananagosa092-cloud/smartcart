@@ -1,12 +1,19 @@
 package com.smartcart.app.viewmodel.lists
 
-import androidx.lifecycle.LiveData
-import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
+import com.smartcart.app.data.model.ShoppingList
+import com.smartcart.app.data.ServiceLocator
+import com.smartcart.app.data.repository.ListRepository
 
-/** ה-ViewModel של מסך 09 · הרשימות שלי. בשלב השלד הוא מחזיק רק את כותרת המסך. */
-class MyListsViewModel : ViewModel() {
+class MyListsViewModel(private val lists: ListRepository = ServiceLocator.listRepository) : ViewModel() {
+    fun filter(rows: List<ShoppingList>, query: String, option: Int) = rows.filter {
+        it.name.contains(query.trim(), ignoreCase = true) && when (option) {
+            1 -> it.memberUids.size == 1
+            2 -> it.memberUids.size > 1
+            3 -> it.lastComparisonId != null
+            else -> true
+        }
+    }
 
-    private val _title = MutableLiveData("09 · הרשימות שלי")
-    val title: LiveData<String> = _title
+    suspend fun load() = lists.ownedLists().map { rows -> rows.sortedByDescending { it.updatedAt } }
 }

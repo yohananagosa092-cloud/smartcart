@@ -21,6 +21,23 @@ class FirestoreMappingTest {
     /** ממיר תאריכים לבדיקות: מספר נשאר מספר, כל ערך אחר הוא "אין תאריך". */
     private val millis: (Any?) -> Long? = { it as? Long }
 
+    @Test
+    fun resultUsesTheSavedBreakdownAndBudgetInsteadOfCurrentPrices() {
+        val row = mapOf("barcode" to "123", "name" to "Milk", "quantity" to 2L,
+            "unitPrice" to 6.25, "cost" to 12.50)
+        val fields = mapOf("commonItems" to 1L, "totals" to mapOf("ramiLevy" to 12.5),
+            "budgetLeft" to mapOf("ramiLevy" to -2.5), "cheapestChain" to "ramiLevy",
+            "pricesUpdatedAt" to mapOf("ramiLevy" to 1234L),
+            "breakdown" to mapOf("ramiLevy" to mapOf("items" to listOf(row))),
+            "missingItems" to listOf(mapOf("barcode" to "222", "name" to "Tea", "foundIn" to listOf("shufersal"))))
+        val result = requireNotNull(com.smartcart.app.data.source.comparisonFromData("id",
+            mapOf("listId" to "list", "status" to "DONE", "result" to fields), millis)?.result)
+        assertEquals(12.5, result.breakdown[ChainId.RAMI_LEVY]?.single()?.cost)
+        assertEquals(-2.5, result.budgetLeft?.get(ChainId.RAMI_LEVY))
+        assertEquals(1234L, result.pricesUpdatedAt[ChainId.RAMI_LEVY])
+        assertEquals(listOf(ChainId.SHUFERSAL), result.missingItems.single().foundIn)
+    }
+
     // ---------- users ----------
 
     /** פרופיל שלם הופך למשתמשת עם כל השדות. */

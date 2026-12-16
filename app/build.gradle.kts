@@ -5,6 +5,8 @@ plugins {
 }
 
 android {
+    sourceSets.getByName("test").kotlin.srcDir("src/sharedTest/java")
+    sourceSets.getByName("androidTest").kotlin.srcDir("src/sharedTest/java")
     namespace = "com.smartcart.app"
     compileSdk {
         version = release(37)
@@ -12,6 +14,10 @@ android {
 
     defaultConfig {
         applicationId = "com.smartcart.app"
+        val firebaseConfig = file("google-services.json").readText()
+        val project = Regex(""""project_id"\s*:\s*"([a-z0-9-]+)"""").find(firebaseConfig)
+            ?.groupValues?.get(1) ?: error("Missing Firebase project_id")
+        manifestPlaceholders["inviteHost"] = "$project.web.app"
         minSdk = 26
         targetSdk = 37
         versionCode = 1

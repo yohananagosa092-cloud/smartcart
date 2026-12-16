@@ -160,6 +160,19 @@ describeEmulator("compareBasket: checks before computing, in the spec's order", 
 
   // אין טעם להשוות רשימה ריקה. במסך 10 הכפתור מושבת, אבל השרת בודק שוב ליתר ביטחון.
   // צפוי: failed-precondition ("תנאי לא מתקיים") עם הסיבה LIST_EMPTY.
+  test("a free-text row cannot start a comparison on its own", async () => {
+    await seed({items: [{barcode: "", name: "Parsley", quantity: 1}]});
+    await expectError(call(), "failed-precondition", "LIST_EMPTY");
+  });
+
+  test("free-text rows do not change the catalog totals", async () => {
+    await seed({items: [...TEST_LIST, {barcode: "", name: "Parsley", quantity: 1}]});
+    await call();
+    expect(await stored("comparisons/C1")).toMatchObject({
+      status: "DONE", result: {commonItems: EXPECTED.commonItems, totals: EXPECTED.totals},
+    });
+  });
+
   test("a list without items gets failed-precondition with reason LIST_EMPTY", async () => {
     await seed({items: []});
     await expectError(call(), "failed-precondition", "LIST_EMPTY");
@@ -222,6 +235,13 @@ describeEmulator("compareBasket: what it writes", () => {
 
   // בהשוואה לפי תקציב נשמר גם התקציב ברשימה, כדי שבפעם הבאה מסך 11 יציע אותו שוב,
   // ושמסך 10 יציג כמה נשאר מהתקציב.
+  test("a LIST comparison clears the previous budget", async () => {
+    await seed();
+    await db.doc("shoppingLists/L1").update({lastBudget: 250});
+    await call();
+    expect(await stored("shoppingLists/L1")).toMatchObject({lastBudget: null});
+  });
+
   test("a BUDGET comparison saves lastBudget on the list", async () => {
     await seed({mode: "BUDGET", budget: EXPECTED.budget});
     await call();

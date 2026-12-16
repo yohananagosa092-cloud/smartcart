@@ -26,6 +26,9 @@ class ProductRepository(private val dataSource: DataSource) {
         }
     }
 
+    /** עמוד של מוצרים מהקטלוג לפי שם, לעיון בלי חיפוש (מסך 09). [after] = המוצר האחרון בעמוד הקודם. */
+    suspend fun page(after: Product?) = safeCall { dataSource.catalog(after, SEARCH_LIMIT) }
+
     suspend fun chains(): Result<List<Chain>> = safeCall { dataSource.getChains() }
 
     companion object {

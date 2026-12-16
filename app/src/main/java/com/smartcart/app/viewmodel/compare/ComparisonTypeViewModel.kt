@@ -69,11 +69,18 @@ class ComparisonTypeViewModel(
      * טוענת את הרשימה. ברירת המחדל היא הבחירה מההשוואה הקודמת ברשימה:
      * אם בפעם הקודמת הושווה לפי תקציב, מוצגים שוב "לפי תקציב" והסכום הקודם.
      */
-    fun load(listId: String) {
+    val listSummary = MutableLiveData<com.smartcart.app.data.model.ShoppingList>()
+    private var edited = false
+
+    fun load(listId: String, preferBudget: Boolean = false) {
         if (this.listId == listId) return // כבר נטען (למשל אחרי סיבוב המסך)
         this.listId = listId
+        if (preferBudget) _state.value = current().copy(mode = ComparisonMode.BUDGET, canStart = false)
         viewModelScope.launch {
-            val lastBudget = lists.getList(listId).getOrNull()?.lastBudget ?: return@launch
+            val list = lists.getList(listId).getOrNull() ?: return@launch
+            listSummary.value = list
+            val lastBudget = list.lastBudget ?: return@launch
+            if (edited || current().loading || current().comparisonId != null) return@launch
             update(current().copy(mode = ComparisonMode.BUDGET, budgetText = lastBudget.toString()))
         }
     }
@@ -114,6 +121,7 @@ class ComparisonTypeViewModel(
 
     /** מחשבת מחדש את השגיאה ואת מצב הכפתור, אחרי כל שינוי. */
     private fun update(s: ComparisonTypeState) {
+        edited = true
         val budget = s.budgetText.toIntOrNull()
         val validBudget = budget != null && budget in MIN_BUDGET..MAX_BUDGET
         val isBudget = s.mode == ComparisonMode.BUDGET

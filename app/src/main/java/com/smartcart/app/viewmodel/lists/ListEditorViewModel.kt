@@ -8,6 +8,7 @@ import com.smartcart.app.data.AppException
 import com.smartcart.app.data.ErrorCode
 import com.smartcart.app.data.ServiceLocator
 import com.smartcart.app.data.model.ListItem
+import com.smartcart.app.data.model.Role
 import com.smartcart.app.data.model.ShoppingList
 import com.smartcart.app.data.repository.ItemRepository
 import com.smartcart.app.data.repository.ListRepository
@@ -25,6 +26,10 @@ data class ListEditorState(
     val name: String = "",
     /** האם המשתמשת היא בעלת הרשימה. רק לה מוצגים שינוי השם, המחיקה והשיתוף (רכיבים 1, 2). */
     val isOwner: Boolean = false,
+    /** האם מותר למשתמשת לשנות פריטים: בעלת הרשימה או משתתפת בתפקיד עריכה (לא צפייה בלבד). */
+    val canEdit: Boolean = false,
+    /** כמה משתתפות יש ברשימה, כולל בעלת הרשימה. */
+    val memberCount: Int = 0,
     /** הפריטים ברשימה, לפי סדר ההוספה. */
     val items: List<ListItem> = emptyList(),
     /** ראשי התיבות של המשתתפות ברשימה (רכיב 4). */
@@ -157,11 +162,14 @@ class ListEditorViewModel(
             _state.value = current().copy(closed = true)
             return
         }
+        val isOwner = myUid != null && list.ownerUid == myUid
         val budget = list.lastBudget
         val total = list.lastCheapestTotal
         _state.value = current().copy(
             name = list.name,
-            isOwner = myUid != null && list.ownerUid == myUid,
+            isOwner = isOwner,
+            canEdit = isOwner || current().canEdit,
+            memberCount = list.memberUids.size,
             budget = budget,
             // החישוב באגורות, כדי למנוע שגיאות עיגול
             budgetLeft = if (budget != null && total != null) (budget * 100L - Math.round(total * 100)) / 100.0 else null,
@@ -177,7 +185,11 @@ class ListEditorViewModel(
         viewModelScope.launch {
             sharing.members(listId)
                 .onSuccess { members ->
-                    _state.value = current().copy(memberInitials = members.map { initialsOf(it.displayName) })
+                    val mine = members.firstOrNull { it.uid == myUid }?.role
+                    _state.value = current().copy(
+                        memberInitials = members.map { initialsOf(it.displayName) },
+                        canEdit = current().isOwner || mine == Role.EDITOR,
+                    )
                 }
                 .onFailure { fail(it) }
         }
