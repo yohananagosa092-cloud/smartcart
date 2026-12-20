@@ -8,18 +8,17 @@ import com.smartcart.app.data.ServiceLocator
 import com.smartcart.app.ui.components.FlowScreen
 import kotlinx.coroutines.launch
 
+/** מסך 15 · שיתוף רשימה: קישור הזמנה אחד לרשימה; כל מי שמצטרפת דרכו יכולה לערוך (האפיון, 6.8). */
 class ShareListFragment : FlowScreen("שיתוף רשימה") {
     private val sharing get() = ServiceLocator.sharingRepository
-    override fun render() {
-        content.removeAllViews()
-        label("מה יוכלו המשתתפות לעשות?")
-        action("צפייה בלבד") { link("VIEWER") }
-        action("שינוי ועריכה") { link("EDITOR") }
-    }
 
+    /** מציג מיד את קישור ההזמנה של הרשימה. */
+    override fun render() = link(EDITOR)
+
+    /** יוצר או מחזיר את הקישור; [renew] מבטל את הקישור הקודם ויוצר חדש. */
     private fun link(role: String, renew: Boolean = false) {
         content.removeAllViews()
-        label(if (role == "VIEWER") "צפייה בלבד" else "שינוי ועריכה", true)
+        label("כל מי שמצטרפת בקישור יכולה להוסיף, לערוך ולהסיר פריטים", true)
         viewLifecycleOwner.lifecycleScope.launch {
             val status = label("מכינה קישור…")
             val revoked = !renew || sharing.revoke(listId, role).isSuccess
@@ -42,7 +41,11 @@ class ShareListFragment : FlowScreen("שיתוף רשימה") {
                 }
                 action("ביטול הקישור ויצירת קישור חדש") { link(role, true) }
             }
-            action("בחירת הרשאה אחרת") { render() }
         }
+    }
+
+    private companion object {
+        /** התפקיד היחיד שקישור הזמנה נותן. */
+        const val EDITOR = "EDITOR"
     }
 }
