@@ -34,8 +34,8 @@ export async function manage(db: Firestore, uid: string | undefined, action: Act
       if (uids.includes(uid)) deny("ALREADY_MEMBER");
       const profile = await tx.get(db.doc("users/" + uid));
       if (!profile.exists) deny("MEMBER_NOT_FOUND");
-      const role = link.get("role") === "VIEWER" ? "VIEWER" : "EDITOR";
-      tx.set(members.doc(uid), {role, displayName: profile.get("displayName"),
+      // כל מי שמצטרפת דרך קישור מקבלת הרשאת עריכה (האפיון, 6.8), גם אם בקישור ישן נשמר תפקיד אחר
+      tx.set(members.doc(uid), {role: "EDITOR", displayName: profile.get("displayName"),
         email: profile.get("email"), joinedAt: stamp});
       tx.update(ref, {memberUids: FieldValue.arrayUnion(uid), updatedAt: stamp});
       return {listId: ref.id};
@@ -49,9 +49,10 @@ export async function manage(db: Firestore, uid: string | undefined, action: Act
       tx.update(ref, {memberUids: FieldValue.arrayRemove(member), updatedAt: stamp});
       return {removed: true};
     }
-    const role = input.role === "VIEWER" ? "VIEWER" : "EDITOR";
+    // קישור הזמנה אחד לכל רשימה, תמיד לעריכה; פרמטר role שנשלח מגרסה ישנה של האפליקציה לא משנה כלום
+    const role = "EDITOR";
     const active = (await tx.get(links.where("listId", "==", ref.id))).docs
-      .filter(d => d.get("active") && (action === "deleteList" || (d.get("role") ?? "EDITOR") === role));
+      .filter(d => d.get("active"));
     if (action === "createInviteLink") {
       const people = (await tx.get(members)).docs;
       const target = active[0]?.ref ?? links.doc();
