@@ -11,12 +11,12 @@ import com.smartcart.app.data.model.Role
 import com.smartcart.app.ui.components.FlowScreen
 import kotlinx.coroutines.launch
 
-internal fun invitationToken(uri: Uri?): String? {
-    val project = FirebaseApp.getInstance().options.projectId
-    if (uri?.scheme != "https" || uri.host != "$project.web.app" ||
-        uri.pathSegments.size != 2 || uri.pathSegments[0] != "join") return null
-    return uri.lastPathSegment?.takeIf { it.matches(Regex("[a-zA-Z0-9_-]{8,128}")) }
-}
+/**
+ * משימה 53: מוציאה את קוד ההזמנה מקישור כמו https://{project}.web.app/join/{token}.
+ * הפרויקט נלקח מ-Firebase, כדי שקישור של פרויקט אחר לא ייפתח. קישור לא תקין מחזיר null.
+ */
+internal fun invitationToken(uri: Uri?): String? =
+    inviteTokenFrom(uri?.toString(), FirebaseApp.getInstance().options.projectId)
 
 class JoinListFragment : FlowScreen("הצטרפות לרשימה") {
     private val repo get() = ServiceLocator.sharingRepository
