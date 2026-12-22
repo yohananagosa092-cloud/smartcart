@@ -2,6 +2,7 @@ package com.smartcart.app.ui.lists
 
 import android.os.Bundle
 import android.view.View
+import android.widget.Toast
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -118,6 +119,8 @@ class ListEditorFragment : Fragment(R.layout.fragment_list_editor) {
         model.load(id)
         model.state.observe(viewLifecycleOwner) { state ->
             if (state.closed) { // הרשימה נמחקה, או שהמשתמשת הוסרה ממנה
+                // משימה 59: מי שאיבדה גישה מקבלת הודעה. Toast נשאר על המסך גם אחרי החזרה אחורה
+                if (state.accessLost) Toast.makeText(requireContext(), R.string.list_access_lost, Toast.LENGTH_LONG).show()
                 findNavController().popBackStack(R.id.listEditorFragment, true)
                 return@observe
             }

@@ -26,4 +26,6 @@
     <string name="btn_shared_lists_to_join_list">הצטרפות דרך קישור</string>
     <string name="btn_members_to_share_list">+ הזמיני משתתפת</string>
     <string name="btn_profile_to_sign_in">התנתקות</string>
+    <!-- משימה 59: הודעה למשתתפת שהוסרה מרשימה, או שהרשימה נמחקה בזמן שהייתה פתוחה אצלה -->
+    <string name="list_access_lost">אין לך יותר גישה לרשימה הזו. ייתכן שהוסרת ממנה או שהיא נמחקה.</string>
 </resources>
