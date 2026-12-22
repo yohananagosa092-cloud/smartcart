@@ -9,6 +9,7 @@ import com.google.firebase.auth.auth
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldPath
 import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.firestore
@@ -310,7 +311,7 @@ class FirestoreDataSource(
         val registration = lists.document(listId)
             .addSnapshotListener { snapshot, error -> // 2. "תודיעי לי על כל שינוי בדף של הרשימה"
                 if (error != null) {
-                    close(error) // שגיאה (למשל אין הרשאה) סוגרת את הצינור, והמסך מקבל אותה
+                    close(error.toAccessError()) // שגיאה (למשל אין הרשאה) סוגרת את הצינור, והמסך מקבל אותה
                     return@addSnapshotListener
                 }
                 trySend(snapshot?.toShoppingList()) // 3. כל עדכון נשלח לצינור
@@ -318,12 +319,20 @@ class FirestoreDataSource(
         awaitClose { registration.remove() } // 4. כשהמסך נסגר מפסיקים להאזין, כדי לא לבזבז סוללה
     }
 
+    /**
+     * משימה 59: כש-Firebase חוסם האזנה (PERMISSION_DENIED), זה אומר שהמשתמשת כבר לא משתתפת ברשימה:
+     * בעלת הרשימה הסירה אותה, או מחקה את הרשימה. השגיאה הופכת ל-NOT_MEMBER, והמסך נסגר עם הודעה.
+     * כל שגיאה אחרת (למשל רשת) נשארת כמו שהיא.
+     */
+    private fun FirebaseFirestoreException.toAccessError(): Exception =
+        if (code == FirebaseFirestoreException.Code.PERMISSION_DENIED) AppException(ErrorCode.NOT_MEMBER) else this
+
     /** מאזינה לפריטים: כל הוספה, שינוי כמות או מחיקה שולחים את רשימת הפריטים המעודכנת. */
     override fun observeItems(listId: String): Flow<List<ListItem>> = callbackFlow { // 1. "צינור" של עדכונים
         val registration = items(listId).orderBy("addedAt")
             .addSnapshotListener { snapshot, error -> // 2. "תודיעי לי על כל שינוי בתיקיית הפריטים"
                 if (error != null) {
-                    close(error)
+                    close(error.toAccessError())
                     return@addSnapshotListener
                 }
                 trySend(snapshot?.documents?.mapNotNull { it.toListItem() }.orEmpty()) // 3. הרשימה החדשה נשלחת לצינור

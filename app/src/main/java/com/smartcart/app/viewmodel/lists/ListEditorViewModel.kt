@@ -42,6 +42,11 @@ data class ListEditorState(
     val nameError: Boolean = false,
     /** true כשהרשימה לא קיימת יותר (נמחקה, או שהמשתמשת הוסרה ממנה). המסך חוזר אחורה. */
     val closed: Boolean = false,
+    /**
+     * משימה 59: true כשהמסך נסגר כי המשתמשת איבדה את הגישה לרשימה (הוסרה ממנה, או שבעלת הרשימה מחקה אותה).
+     * אז המסך מציג הודעה. כשהמשתמשת מחקה בעצמה את הרשימה, אין הודעה.
+     */
+    val accessLost: Boolean = false,
     /** קוד שגיאה אם פעולה נכשלה. */
     val error: ErrorCode? = null,
 ) {
@@ -76,6 +81,9 @@ class ListEditorViewModel(
 
     /** המזהה של המשתמשת המחוברת, נשמר בטעינה. לפיו יודעים אם היא בעלת הרשימה. */
     private var myUid: String? = null
+
+    /** true מרגע שהמשתמשת לחצה "מחיקה", כדי שהסגירה שאחריה לא תוצג כ"איבדת גישה". */
+    private var deletingByMe = false
 
     /** המשתתפות שכבר נטענו, כדי לטעון אותן מחדש רק כשמשתתפת מצטרפת או מוסרת. */
     private var loadedMemberUids: List<String>? = null
@@ -141,10 +149,11 @@ class ListEditorViewModel(
     fun deleteList() {
         val id = listId ?: return
         if (!current().isOwner) return
+        deletingByMe = true
         viewModelScope.launch {
             lists.deleteList(id)
                 .onSuccess { _state.value = current().copy(closed = true) }
-                .onFailure { fail(it) }
+                .onFailure { deletingByMe = false; fail(it) }
         }
     }
 
@@ -158,8 +167,13 @@ class ListEditorViewModel(
      * null = הרשימה לא קיימת יותר, והמסך נסגר.
      */
     private fun onListChanged(list: ShoppingList?) {
-        if (list == null) {
-            _state.value = current().copy(closed = true)
+        if (list == null) { // הרשימה נמחקה
+            closeScreen()
+            return
+        }
+        // משימה 59: הרשימה קיימת, אבל אני כבר לא ברשימת המשתתפות (בעלת הרשימה הסירה אותי)
+        if (myUid != null && myUid !in list.memberUids) {
+            closeScreen()
             return
         }
         val isOwner = myUid != null && list.ownerUid == myUid
@@ -195,9 +209,25 @@ class ListEditorViewModel(
         }
     }
 
-    /** שומרת במצב את קוד השגיאה, כדי שהמסך יציג הודעה. שגיאה לא מוכרת נחשבת שגיאת רשת. */
+    /**
+     * משימה 59: סוגרת את המסך. אם המשתמשת לא מחקה את הרשימה בעצמה, היא איבדה גישה,
+     * והמסך יציג לה הודעה. פעם אחת בלבד, גם אם גם הרשימה וגם הפריטים מודיעים על כך.
+     */
+    private fun closeScreen() {
+        if (current().closed) return
+        _state.value = current().copy(closed = true, accessLost = !deletingByMe, error = null)
+    }
+
+    /**
+     * שומרת במצב את קוד השגיאה, כדי שהמסך יציג הודעה. שגיאה לא מוכרת נחשבת שגיאת רשת.
+     * NOT_MEMBER = Firebase חסם את הקריאה כי המשתמשת כבר לא משתתפת ברשימה (משימה 59), ואז המסך נסגר.
+     */
     private fun fail(e: Throwable) {
         val code = (e as? AppException)?.code
+        if (code == ErrorCode.NOT_MEMBER) {
+            closeScreen()
+            return
+        }
         _state.value = current().copy(error = code ?: ErrorCode.NETWORK_ERROR)
     }
 
