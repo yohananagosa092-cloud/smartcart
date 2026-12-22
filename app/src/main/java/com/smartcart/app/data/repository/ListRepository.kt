@@ -18,6 +18,17 @@ class ListRepository(private val dataSource: DataSource) {
         dataSource.getListsForMember(dataSource.requireUid())
     }
 
+    /**
+     * משימה 56: הרשימות ששיתפו איתי (המסך "שיתפו איתי"), מהחדשה לישנה.
+     * אלה הרשימות שאני משתתפת בהן ולא יצרתי בעצמי.
+     * הסינון נעשה בטלפון ולא בשאילתה: Firestore לא מאפשר באותה שאילתה גם array-contains,
+     * גם "לא שווה" (!=) וגם מיון לפי שדה אחר, בלי אינדקס נוסף. מספר הרשימות של משתמשת קטן.
+     */
+    suspend fun sharedLists(): Result<List<ShoppingList>> = safeCall {
+        val uid = dataSource.requireUid()
+        dataSource.getListsForMember(uid).filter { it.ownerUid != uid }
+    }
+
     /** הרשימות שהמשתמשת יצרה, מהחדשה לישנה (מסך 09). */
     suspend fun ownedLists(): Result<List<ShoppingList>> = safeCall {
         dataSource.getListsOwnedBy(dataSource.requireUid())

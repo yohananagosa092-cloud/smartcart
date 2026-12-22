@@ -261,4 +261,70 @@ class DataLayerTest {
         source.signedInUid = "friend"
         assertEquals(ErrorCode.LINK_CANCELLED, errorOf(sharing.joinList(token)))
     }
+
+    // ---------- משימה 56: שכבת הנתונים לשיתוף ----------
+
+    /** יוצרת פרופיל למשתמשת ומחברת אותה, כדי שהשם שלה יופיע בפרטי הקישור. */
+    private suspend fun signInAs(uid: String, name: String) {
+        source.signedInUid = uid
+        users.createProfile(name, "$uid@test.com").getOrThrow()
+    }
+
+    /** "שיתפו איתי" מציג רק רשימות של אחרות שהצטרפתי אליהן, לא את הרשימות שלי ולא רשימות זרות. */
+    @Test
+    fun sharedListsShowOnlyListsOthersSharedWithMe() = runBlocking {
+        signInAs("orneal", "אורנאל")
+        val shared = lists.createList("קניות לשבת").getOrThrow()
+        lists.createList("רשימה שלא שותפה").getOrThrow()
+        val token = sharing.createInviteLink(shared.id).getOrThrow().substringAfterLast('/')
+
+        signInAs("yiska", "יסכה")
+        val mine = lists.createList("הרשימה שלי").getOrThrow()
+        assertEquals(emptyList<Any>(), lists.sharedLists().getOrThrow())
+
+        sharing.joinList(token).getOrThrow()
+        assertEquals(listOf(shared.id), lists.sharedLists().getOrThrow().map { it.id })
+        // "הרשימות שלי" עדיין מציג את שתיהן: את שלי ואת המשותפת
+        assertEquals(setOf(mine.id, shared.id), lists.myLists().getOrThrow().map { it.id }.toSet())
+    }
+
+    /** בלי משתמשת מחוברת אי אפשר לקרוא את הרשימות המשותפות. */
+    @Test
+    fun sharedListsRequireASignedInUser() = runBlocking {
+        source.signedInUid = null
+        assertEquals(ErrorCode.NOT_SIGNED_IN, errorOf(lists.sharedLists()))
+    }
+
+    /** פרטי הרשימה נקראים ממסמך הקישור לפני ההצטרפות: שם, בעלת הרשימה, מספר הפריטים והמשתתפות. */
+    @Test
+    fun inviteLinkShowsTheListDetailsBeforeJoining() = runBlocking {
+        signInAs("orneal", "אורנאל")
+        val list = lists.createList("קניות לשבת").getOrThrow()
+        items.addProduct(list.id, product("חלב")).getOrThrow()
+        val token = sharing.createInviteLink(list.id).getOrThrow().substringAfterLast('/')
+
+        signInAs("yiska", "יסכה")
+        val link = sharing.inviteLink(token).getOrThrow()!!
+        assertEquals(list.id, link.listId)
+        assertEquals("קניות לשבת", link.listName)
+        assertEquals("אורנאל", link.ownerName)
+        assertEquals(1, link.itemCount)
+        assertEquals(listOf("אורנאל"), link.memberNames)
+        assertTrue(link.active)
+    }
+
+    /** קישור שלא קיים מחזיר null, וקישור שבוטל מסומן כלא פעיל, ולא ניתן להצטרף דרכו. */
+    @Test
+    fun missingOrCancelledInviteLinkCannotBeUsed() = runBlocking {
+        signInAs("orneal", "אורנאל")
+        val list = lists.createList("קניות לשבת").getOrThrow()
+        val token = sharing.createInviteLink(list.id).getOrThrow().substringAfterLast('/')
+        sharing.cancelInviteLink(list.id).getOrThrow()
+
+        signInAs("yiska", "יסכה")
+        assertNull(sharing.inviteLink("no-such-token").getOrThrow())
+        assertEquals(false, sharing.inviteLink(token).getOrThrow()!!.active)
+        assertEquals(ErrorCode.LINK_CANCELLED, errorOf(sharing.joinList(token)))
+        assertEquals(emptyList<Any>(), lists.sharedLists().getOrThrow())
+    }
 }
