@@ -37,12 +37,24 @@ object ServiceLocator {
         sourceOverride ?: if (USE_FIRESTORE) FirestoreDataSource() else FakeDataSource()
     }
 
-    /** לבדיקות מכשיר בלבד: מחליפה את Firebase בנתוני דמה. קוראים לה לפני שהמסך הראשון נפתח. */
+    /**
+     * לבדיקות מכשיר בלבד: מחליפה את Firebase בנתוני דמה. קוראים לה לפני שהמסך הראשון נפתח.
+     * כל בדיקות המכשיר רצות באותו תהליך, וה-Repositories נוצרים פעם אחת (lazy).
+     * לכן רק הקריאה הראשונה נקלטת. בדיקה שמגיעה אחריה מקבלת את אותם נתוני דמה דרך [testSource] ו-[testAuth].
+     */
     @androidx.annotation.VisibleForTesting
     fun installTestSource(source: DataSource, auth: AuthService) {
+        if (sourceOverride != null) return
         authOverride = auth
         sourceOverride = source
     }
+
+    /** לבדיקות מכשיר (משימה 62): נתוני הדמה ושירות האימות המדומה שהותקנו, או null באפליקציה עצמה. */
+    @get:androidx.annotation.VisibleForTesting
+    val testSource: DataSource? get() = sourceOverride
+
+    @get:androidx.annotation.VisibleForTesting
+    val testAuth: AuthService? get() = authOverride
 
     /** ה-Context של האפליקציה. SmartCartApp מכניסה אותו כשהאפליקציה נפתחת. */
     private lateinit var appContext: Context
