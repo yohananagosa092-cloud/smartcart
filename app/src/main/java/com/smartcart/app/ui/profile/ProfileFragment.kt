@@ -20,6 +20,9 @@ class ProfileFragment : Fragment(R.layout.fragment_profile) {
         val title = view.findViewById<TextView>(R.id.screen_title)
         viewModel.title.observe(viewLifecycleOwner) { title.text = it }
 
+        // חץ החזרה למעלה: חוזר למסך הקודם (בדרך כלל מסך הבית)
+        view.findViewById<View>(R.id.list_back).setOnClickListener { findNavController().popBackStack() }
+
         view.findViewById<View>(R.id.btn_to_sign_in).setOnClickListener {
             viewModel.signOut()
             findNavController().navigate(R.id.action_profile_to_signIn)
