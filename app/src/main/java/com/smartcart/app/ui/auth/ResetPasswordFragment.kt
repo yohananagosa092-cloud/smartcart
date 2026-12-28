@@ -2,7 +2,9 @@ package com.smartcart.app.ui.auth
 
 import android.os.Bundle
 import android.view.View
+import android.view.inputmethod.InputMethodManager
 import android.widget.TextView
+import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
@@ -26,8 +28,13 @@ class ResetPasswordFragment : Fragment(R.layout.fragment_reset_password) {
         val done = view.findViewById<View>(R.id.auth_reset_done)
         val label = view.findViewById<View>(R.id.auth_reset_email_label)
         val icon = view.findViewById<View>(R.id.auth_reset_confirmation_icon)
+        // מציג את מסך האישור "בדקי את תיבת המייל" במקום הטופס
         fun showConfirmation() {
             confirmationShown = true
+            // סוגר את המקלדת, כי שדה המייל נעלם ואין יותר מה להקליד
+            ContextCompat.getSystemService(requireContext(), InputMethodManager::class.java)
+                ?.hideSoftInputFromWindow(view.windowToken, 0)
+            email.editText?.clearFocus()
             listOf(email, submit, back, label).forEach { it.isVisible = false }
             icon.isVisible = true
             done.isVisible = true
