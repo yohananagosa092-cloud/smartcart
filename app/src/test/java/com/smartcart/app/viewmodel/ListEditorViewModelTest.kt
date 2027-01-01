@@ -259,9 +259,12 @@ class ListEditorViewModelTest {
         assertNull(state(vm).budgetLeft)
     }
 
-    /** כשהשרת דוחה פעולה (כאן: משתמשת שאינה משתתפת), מוצגת שגיאה, והיא נעלמת אחרי שהמסך הציג אותה. */
+    /**
+     * כשהשרת דוחה פעולה כי המשתמשת כבר לא משתתפת (NOT_MEMBER), היא איבדה גישה:
+     * המסך נסגר עם הודעה, במקום להציג שגיאה ולהישאר פתוח (משימה 59).
+     */
     @Test
-    fun anErrorFromTheServerIsShown() {
+    fun aNotMemberRejectionClosesTheScreen() {
         val listId = newList()
         addProduct(listId, "חלב")
         val vm = openEditor(listId)
@@ -271,7 +274,90 @@ class ListEditorViewModelTest {
         source.signedInUid = "stranger"
         vm.increase(item)
 
-        assertEquals(ErrorCode.NOT_MEMBER, state(vm).error)
+        assertTrue(state(vm).closed)
+        assertTrue(state(vm).accessLost)
+        assertNull(state(vm).error)
+    }
+
+    // ---------- משימה 59: טיפול באובדן גישה ----------
+
+    /** בעלת הרשימה מסירה את אורנאל בזמן שהרשימה פתוחה אצלה: המסך של אורנאל נסגר עם הודעה. */
+    @Test
+    fun aRemovedMemberLosesTheOpenList() {
+        val listId = newList()
+        ornealJoins(listId)
+        source.signedInUid = EDITOR
+        val vm = openEditor(listId)
+        assertFalse(state(vm).closed)
+
+        source.signedInUid = OWNER
+        runBlocking { sharing.removeMember(listId, EDITOR).getOrThrow() }
+
+        assertTrue(state(vm).closed)
+        assertTrue(state(vm).accessLost)
+    }
+
+    /** בעלת הרשימה מוחקת אותה בזמן שהיא פתוחה אצל אורנאל: גם אז המסך של אורנאל נסגר עם הודעה. */
+    @Test
+    fun aListDeletedByTheOwnerClosesItForTheMember() {
+        val listId = newList()
+        ornealJoins(listId)
+        source.signedInUid = EDITOR
+        val vm = openEditor(listId)
+
+        source.signedInUid = OWNER
+        runBlocking { lists.deleteList(listId).getOrThrow() }
+
+        assertTrue(state(vm).closed)
+        assertTrue(state(vm).accessLost)
+    }
+
+    /** כשבעלת הרשימה מוחקת אותה בעצמה, המסך נסגר בלי הודעת "איבדת גישה". */
+    @Test
+    fun deletingMyOwnListShowsNoAccessLostMessage() {
+        val vm = openEditor(newList())
+
+        vm.deleteList()
+
+        assertTrue(state(vm).closed)
+        assertFalse(state(vm).accessLost)
+    }
+
+    /**
+     * ב-Firebase, אחרי ההסרה כללי האבטחה חוסמים את ההאזנה, והשגיאה מגיעה כ-NOT_MEMBER.
+     * כאן מקור נתונים שמחקה את זה: ההאזנה לרשימה נכשלת מיד. המסך נסגר עם הודעה.
+     */
+    @Test
+    fun aBlockedListenerClosesTheScreen() {
+        val listId = newList()
+        val blocked = object : com.smartcart.app.data.source.DataSource by source {
+            override fun observeList(listId: String) =
+                kotlinx.coroutines.flow.flow<com.smartcart.app.data.model.ShoppingList?> {
+                    throw com.smartcart.app.data.AppException(ErrorCode.NOT_MEMBER)
+                }
+        }
+        val vm = ListEditorViewModel(ListRepository(blocked), ItemRepository(blocked), SharingRepository(blocked))
+        vm.load(listId)
+
+        assertTrue(state(vm).closed)
+        assertTrue(state(vm).accessLost)
+    }
+
+    /** שגיאה אחרת (כאן: רשת) לא סוגרת את המסך: היא מוצגת ונעלמת אחרי שהמסך הציג אותה. */
+    @Test
+    fun aNetworkErrorKeepsTheScreenOpen() {
+        val listId = newList()
+        val offline = object : com.smartcart.app.data.source.DataSource by source {
+            override fun observeItems(listId: String) =
+                kotlinx.coroutines.flow.flow<List<com.smartcart.app.data.model.ListItem>> {
+                    throw java.io.IOException("no network")
+                }
+        }
+        val vm = ListEditorViewModel(ListRepository(offline), ItemRepository(offline), SharingRepository(offline))
+        vm.load(listId)
+
+        assertFalse(state(vm).closed)
+        assertEquals(ErrorCode.NETWORK_ERROR, state(vm).error)
         vm.onErrorShown()
         assertNull(state(vm).error)
     }
