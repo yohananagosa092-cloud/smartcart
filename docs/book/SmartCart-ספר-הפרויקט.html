@@ -679,6 +679,9 @@ table.plan tr.milestone td.task .task-detail { font-weight: 400; color: var(--in
   <div class="toc">
     <div class="toc-row"><span class="toc-num">1</span><span>מבוא ומטרת הפרויקט</span><span class="toc-page"></span></div>
     <div class="toc-row"><span class="toc-num">2</span><span>סקירת פתרונות קיימים</span><span class="toc-page"></span></div>
+    <div class="toc-row"><span class="toc-num">3</span><span>תיאור המערכת</span><span class="toc-page"></span></div>
+    <div class="toc-row"><span class="toc-num">4</span><span>טכנולוגיות</span><span class="toc-page"></span></div>
+    <div class="toc-row"><span class="toc-num">5</span><span>ארכיטקטורת המערכת</span><span class="toc-page"></span></div>
   </div>
 </div>
 
@@ -747,6 +750,145 @@ table.plan tr.milestone td.task .task-detail { font-weight: 400; color: var(--in
   <p>SmartCart משלבת את שלושת הרכיבים באפליקציה אחת.</p>
   <h2 class="sect">2.3 בחירת הרשתות</h2>
   <p>הפרויקט כולל חמש רשתות: רמי לוי, שופרסל, יוחננוף, חצי חינם ואושר עד. הרשתות נבחרו מבין רשתות המזון העומדות בשני תנאים: (1) פריסת סניפים בכמה ערים בישראל; (2) פרסום קובצי מחירים כנדרש בחוק, כך שניתן לקלוט את מחיריהן באופן אוטומטי. היקף הפרויקט הוגבל לחמש רשתות, והבחירה ביניהן נעשתה על ידי צוות הפרויקט; רשתות נוספות העומדות בתנאים, כגון ויקטורי, יכולות להתווסף בעתיד. הרשתות מפרסמות את הקבצים במקומות שונים: רמי לוי, יוחננוף ואושר עד בפורטל משותף, ושופרסל וחצי חינם באתרים נפרדים. לכן לכל רשת נכתבה דרך הורדה משלה. מבנה הקבצים עצמם זהה בחמש הרשתות, ולכן כולן מפוענחות באותו מפענח (parser); רשת שמבנה הקבצים שלה ישתנה תוכל לקבל מפענח משלה בלי לשנות את האחרות. הוספת רשת בעתיד מחייבת להגדיר את דרך ההורדה שלה ואת סניף הייחוס שלה; אלגוריתם ההשוואה אינו משתנה.</p>
+</div>
+
+<div class="page">
+  <div class="part-label">פרק 3</div>
+  <h1 class="part-title">תיאור המערכת</h1>
+  <h2 class="sect">3.1 משתמשות ותפקידים</h2>
+  <p>באפליקציה סוג משתמשת אחד. אין בה תפקיד של מנהלת מערכת, משום שהיא אינה מכילה תוכן הדורש פיקוח. ההרשאות מוגדרות ברמת הרשימה הבודדת (Role-Based Access Control): לכל רשימה בעלת רשימה אחת ומשתתפות בתפקיד עורכת. אותה משתמשת יכולה להיות בעלת רשימה אחת ועורכת ברשימה אחרת.</p>
+  <table class="data"><colgroup><col style="width:18%"><col style="width:38%"><col style="width:44%"></colgroup>
+    <tr><th>תפקיד</th><th>הרשאות</th><th>אופן האכיפה</th></tr>
+    <tr><td><strong>בעלת הרשימה</strong><br>OWNER</td><td>צפייה ועריכה של פריטים; הרצת השוואה; שינוי שם הרשימה; יצירת קישור הזמנה וביטולו; הסרת משתתפות; מחיקת הרשימה.</td><td>כללי האבטחה של Firestore מאשרים שינוי שם רק כאשר מזהה המשתמשת המחוברת (<code dir="ltr">request.auth.uid</code>) שווה לשדה <code dir="ltr">ownerUid</code> של הרשימה. יצירת קישור, הסרה ומחיקה מתבצעות בפונקציות ענן הבודקות את אותו תנאי.</td></tr>
+    <tr><td><strong>עורכת</strong><br>EDITOR</td><td>צפייה ברשימה ובמשתתפות; הוספה, עריכה והסרה של פריטים; הרצת השוואה.</td><td>הכללים מאשרים קריאה של הרשימה וקריאה וכתיבה של פריטים כאשר מזהה המשתמשת מופיע במערך <code dir="ltr">memberUids</code> של הרשימה.</td></tr>
+    <tr><td><strong>משתמשת שאינה חברה ברשימה</strong></td><td>אין גישה לרשימה.</td><td>הכללים דוחים כל קריאה וכתיבה.</td></tr>
+  </table>
+  <p>ההרשאות נאכפות בשרת, בכללי האבטחה של Firestore ובפונקציות הענן, ולא בקוד האפליקציה. לכן גם גרסה ששונתה של האפליקציה אינה יכולה לעקוף אותן.</p>
+  <h2 class="sect">3.2 תהליך העבודה של המשתמשת</h2>
+  <p>בפתיחה הראשונה המשתמשת נרשמת באמצעות כתובת דוא״ל וסיסמה ומאמתת את הכתובת. בפתיחות הבאות היא מועברת ישירות למסך הבית, כל עוד לא התנתקה, משום ש-Firebase Authentication שומר את ההתחברות במכשיר.</p>
+  <p>במסך הבית מוצגות הרשימות שלה. ביצירת רשימה חדשה היא בוחרת לה שם ומגיעה למסך עריכת הרשימה. במסך זה היא מוסיפה מוצרים מהקטלוג בשתי דרכים: חיפוש בהקלדת שם המוצר, או עיון בקטלוג המוצרים. לכל פריט נקבעת כמות.</p>
+  <p>בעלת הרשימה יוצרת קישור הזמנה לרשימה ושולחת אותו למשתתפות, למשל בוואטסאפ. משתמשת שיש לה את האפליקציה לוחצת על הקישור, והאפליקציה נפתחת במסך ההצטרפות. לאחר שאישרה, היא מצטרפת לרשימה ויכולה להוסיף, לערוך ולהסיר פריטים, וכל שינוי מוצג אצל שאר המשתתפות בזמן אמת.</p>
+  <p>כשהרשימה מוכנה, המשתמשת בוחרת את סוג ההשוואה: לפי רשימת הקניות, או לפי תקציב שהיא מזינה. המערכת מחשבת את עלות הסל בכל אחת מחמש הרשתות, והתוצאה כוללת את עלות הסל בכל רשת ואת הרשת הזולה; בהשוואה לפי תקציב היא מראה גם באילו רשתות הסל נכנס בתקציב.</p>
+</div>
+
+<div class="page">
+  <h2 class="sect">3.3 קטלוג המוצרים והמחירים</h2>
+  <p>פונקציה מתוזמנת רצה בכל יום בשעה 06:00. עבור כל אחת מחמש הרשתות היא מורידה את קובץ המחירים של סניף הייחוס, מפענחת אותו ומעדכנת את קטלוג המוצרים ב-Firestore. סניף הייחוס של כל רשת הוא הסניף שקובץ המחירים שלו כולל את מספר המוצרים הגדול ביותר. כל מוצר נשמר במסמך אחד לפי הברקוד שלו, ובמסמך נשמר מחירו בכל אחת מהרשתות.</p>
+<p>רשת שאין לה מחירים, משום שהקליטה שלה נכשלת, מסומנת "לא זמינה", וההשוואה מתבצעת בין שאר הרשתות. האתר של חצי חינם חוסם הורדה אוטומטית של קובצי המחירים משרתי הענן (בדיקת בוטים של Cloudflare), אף שההורדה מצליחה ממחשב רגיל. לכן הקליטה של חצי חינם מורצת גם בסקריפט ממחשב של צוות הפרויקט. הסקריפט משתמש באותו קוד קליטה של הפונקציה המתוזמנת, וכל ריצה שלו נרשמת באותו יומן.</p>
+  <p>כדי שלא לכתוב מחדש את כל הקטלוג בכל יום, הפונקציה משווה את המחירים למחירים מהריצה הקודמת ומעדכנת רק מוצרים שמחירם השתנה. מוצר שכבר אינו מופיע בקובץ של רשת מסוימת, המחיר שלו ברשת זו נמחק. אם הקליטה של רשת נכשלת, למשל בגלל קובץ פגום, המחירים הקיימים נשמרים, והכישלון נרשם ביומן הריצות.</p>
+  <h2 class="sect">3.4 אלגוריתם ההשוואה</h2>
+  <p>הסל המשותף, העלות בכל רשת והיתרה מהתקציב מחושבים בפונקציית הענן <code dir="ltr">compareBasket</code>; המיון מתבצע באפליקציה, במסך התוצאות. החישובים נעשים באגורות (מספרים שלמים), כדי למנוע שגיאות עיגול. נסמן ב-<span class="math" dir="ltr">q<sub>i</sub></span> את הכמות של פריט <span class="math" dir="ltr">i</span> ברשימה, וב-<span class="math" dir="ltr">p<sub>i,r</sub></span> את מחירו ברשת <span class="math" dir="ltr">r</span>.</p>
+  <ol class="plain">
+    <li><strong>הסל המשותף.</strong> נבחרים הפריטים שנמצאו בקטלוג של כל הרשתות הזמינות (סעיף 3.3). פריט החסר ברשת אחת לפחות מוצג בנפרד, עם רשימת הרשתות שבהן נמצא, ואינו נכלל בסכומים.</li>
+    <li><strong>עלות הסל בכל רשת.</strong> לכל רשת מחושב <span class="math" dir="ltr">T(r) = Σ<sub>i</sub> q<sub>i</sub> · p<sub>i,r</sub></span> על פריטי הסל המשותף. הרשת הזולה היא זו שעבורה <span class="math" dir="ltr">T(r)</span> מינימלי.</li>
+    <li><strong>מיון.</strong> הרשתות ממוינות מהזולה ליקרה, ומוצג החיסכון ברשת הזולה לעומת הרשת היקרה ביותר. אם לכמה רשתות אותה עלות מינימלית, כולן מסומנות כזולות ביותר.</li>
+    <li><strong>תקציב.</strong> בהשוואה לפי תקציב, לכל רשת מחושב ההפרש בין <span class="math" dir="ltr">T(r)</span> לבין התקציב: הסכום שנותר או גובה החריגה.</li>
+  </ol>
+  <p>סיבוכיות החישוב היא <span class="math" dir="ltr">O(n · k)</span>, כאשר <span class="math" dir="ltr">n</span> הוא מספר הפריטים ו-<span class="math" dir="ltr">k</span> מספר הרשתות (לכל היותר 5).</p>
+  <h2 class="sect">3.5 בחירת פלטפורמת אנדרואיד</h2>
+  <p>השימוש העיקרי באפליקציה נעשה בטלפון, בבית ובחנות, ולכן היא מפותחת כאפליקציית אנדרואיד. גרסת iOS וגרסת Web אינן כלולות בפרויקט.</p>
+  <h2 class="sect">3.6 תפעול המערכת</h2>
+  <p>אין באפליקציה ממשק ניהול. ניטור הפונקציות, יומן ריצות הקליטה והשימוש במשאבים נעשים על ידי צוות הפרויקט באמצעות מסוף Firebase (Firebase Console).</p>
+</div>
+
+<div class="page">
+  <h2 class="sect">3.7 דרישות שאינן פונקציונליות</h2>
+  <table class="data"><colgroup><col style="width:20%"><col style="width:80%"></colgroup>
+    <tr><th>תחום</th><th>דרישה</th></tr>
+    <tr><td>אבטחה</td><td>כל גישה לנתונים מחייבת התחברות. ההרשאות נאכפות בשרת, בכללי האבטחה של Firestore ובפונקציות הענן.</td></tr>
+    <tr><td>פרטיות</td><td>נשמרים שם, כתובת דוא״ל, נתוני הרשימות ונתוני ההשוואות. מחיקת חשבון מוחקת את נתוני המשתמשת.</td></tr>
+    <tr><td>עבודה ללא חיבור</td><td>צפייה ברשימות ועריכתן אפשריות ללא חיבור; השינויים מסונכרנים כשהחיבור חוזר.</td></tr>
+    <tr><td>נגישות</td><td>תמיכה ב-TalkBack, אזורי לחיצה בגודל 48dp לפחות, ויחס ניגודיות לפי WCAG 2.1 ברמה AA.</td></tr>
+    <tr><td>תאימות</td><td>Android 8.0 (API 26) ומעלה; מצב בהיר ומצב כהה.</td></tr>
+    <tr><td>תחזוקה</td><td>מפענח נפרד לכל רשת, כך ששינוי בקובץ של רשת אחת אינו משפיע על האחרות.</td></tr>
+    <tr><td>עלות</td><td>שימוש מצומצם במשאבי Firebase: הקליטה כותבת רק מחירים שהשתנו.</td></tr>
+  </table>
+</div>
+
+<div class="page">
+  <div class="part-label">פרק 4</div>
+  <h1 class="part-title">טכנולוגיות</h1>
+  <h2 class="sect">4.1 רכיבי הטכנולוגיה</h2>
+  <table class="data tech"><colgroup><col style="width:13%"><col style="width:19%"><col style="width:40%"><col style="width:28%"></colgroup>
+    <tr><th>תחום</th><th>טכנולוגיה</th><th>הסבר פשוט</th><th>תפקיד במערכת</th></tr>
+    <tr><td>שפה וארכיטקטורה</td><td><span dir="ltr">Kotlin</span><br><span dir="ltr">MVVM</span><br><span dir="ltr">ViewModel</span><br><span dir="ltr">LiveData</span><br><span dir="ltr">Kotlin Coroutines</span></td><td><strong><span dir="ltr">Kotlin</span></strong> — שפת התכנות שבה כותבים את האפליקציה.<br><strong><span dir="ltr">MVVM</span></strong> — שיטה לסדר את הקוד: המסך, הלוגיקה והנתונים בנפרד.<br><strong><span dir="ltr">ViewModel</span></strong> — החלק שמחזיק את הנתונים והלוגיקה של כל מסך.<br><strong><span dir="ltr">LiveData</span></strong> — מעדכן את המסך אוטומטית כשהנתונים משתנים.<br><strong><span dir="ltr">Kotlin Coroutines</span></strong> — מריץ פעולות איטיות, כמו טעינה מ-Firebase, ברקע, כדי שהמסך לא ייתקע.</td><td>Kotlin היא השפה המועדפת על Google לפיתוח Android. MVVM מפריד בין התצוגה, הלוגיקה והנתונים.</td></tr>
+    <tr><td>ממשק משתמש</td><td><span dir="ltr">XML Layouts</span><br><span dir="ltr">ConstraintLayout</span><br><span dir="ltr">Material Components</span><br><span dir="ltr">Fragments</span><br><span dir="ltr">Navigation Component</span></td><td><strong><span dir="ltr">XML Layouts</span></strong> — קבצים שמגדירים איך כל מסך נראה.<br><strong><span dir="ltr">ConstraintLayout</span></strong> — דרך למקם רכיבים במסך ביחס זה לזה.<br><strong><span dir="ltr">Material Components</span></strong> — רכיבים מוכנים של Google: כפתורים, שדות קלט וכרטיסים.<br><strong><span dir="ltr">Fragments</span></strong> — יחידת מסך; כל מסך באפליקציה הוא Fragment.<br><strong><span dir="ltr">Navigation Component</span></strong> — מנהל את המעברים בין המסכים.</td><td>בניית המסכים והמעברים ביניהם.</td></tr>
+    <tr><td>אימות משתמשות</td><td><span dir="ltr">Firebase Authentication</span></td><td><strong><span dir="ltr">Firebase Authentication</span></strong> — שירות של Firebase לניהול חשבונות: הרשמה, התחברות וסיסמאות.</td><td>הרשמה, התחברות, אימות כתובת הדוא״ל, איפוס סיסמה ושמירת ההתחברות במכשיר.</td></tr>
+    <tr><td>מסד נתונים</td><td><span dir="ltr">Cloud Firestore</span></td><td><strong><span dir="ltr">Cloud Firestore</span></strong> — מסד נתונים בענן ששומר את הנתונים כמסמכים ומסנכרן אותם בין מכשירים.</td><td>רשימות, פריטים, משתתפות, קישורי הזמנה וקטלוג המחירים. סנכרון בזמן אמת ומטמון לא מקוון מובנה.</td></tr>
+    <tr><td>לוגיקה בשרת</td><td><span dir="ltr">Cloud Functions</span><br><span dir="ltr">TypeScript</span><br><span dir="ltr">Node.js</span></td><td><strong><span dir="ltr">Cloud Functions</span></strong> — קוד שרץ בשרתים של Firebase ולא בטלפון.<br><strong><span dir="ltr">TypeScript</span></strong> — שפת התכנות שבה כותבים את הפונקציות בשרת.<br><strong><span dir="ltr">Node.js</span></strong> — הסביבה שמריצה את הפונקציות.</td><td>חישוב ההשוואה, פעולות השיתוף ומחיקת רשימה, ופונקציות טריגר המעדכנות נתונים נגזרים. הפונקציות רצות באזור europe-west1.</td></tr>
+    <tr><td>קליטת מחירים</td><td><span dir="ltr">Cloud Scheduler</span><br><span dir="ltr">פענוח XML</span></td><td><strong><span dir="ltr">Cloud Scheduler</span></strong> — מפעיל את פונקציית הקליטה בשעה קבועה, כל יום ב-06:00.<br><strong><span dir="ltr">פענוח XML</span></strong> — קריאת קובצי המחירים של הרשתות, הכתובים בפורמט XML, והוצאת שם המוצר, הברקוד והמחיר.</td><td>הורדה ופענוח של קובצי המחירים של חמש הרשתות פעם ביום.</td></tr>
+    <tr><td>אחסון מקומי</td><td><span dir="ltr">Room</span></td><td><strong><span dir="ltr">Room</span></strong> — מסד נתונים קטן בתוך הטלפון.</td><td>מוצרים שנוספו לאחרונה והיסטוריית החיפוש, בקובץ נפרד לכל משתמשת.</td></tr>
+    <tr><td>קישורי הזמנה</td><td><span dir="ltr">Android App Links</span><br><span dir="ltr">Firebase Hosting</span></td><td><strong><span dir="ltr">Android App Links</span></strong> — קישור שנפתח ישירות באפליקציה ולא בדפדפן.<br><strong><span dir="ltr">Firebase Hosting</span></strong> — אחסון קבצים ודפי אינטרנט ב-Firebase; נדרש כדי שהקישור יזוהה כשייך לאפליקציה.</td><td>קישור ההזמנה נפתח ישירות באפליקציה המותקנת. Firebase Hosting מארח את הקובץ assetlinks.json הנדרש לכך, ודף הסבר למי שאין לה את האפליקציה.</td></tr>
+    <tr><td>בדיקות</td><td><span dir="ltr">JUnit</span><br><span dir="ltr">Espresso</span><br><span dir="ltr">Jest</span><br><span dir="ltr">Firebase Emulator Suite</span></td><td><strong><span dir="ltr">JUnit</span></strong> — בדיקות אוטומטיות ללוגיקה של האפליקציה.<br><strong><span dir="ltr">Espresso</span></strong> — בדיקות אוטומטיות שלוחצות על המסכים כמו משתמשת.<br><strong><span dir="ltr">Jest</span></strong> — בדיקות אוטומטיות לפונקציות בשרת.<br><strong><span dir="ltr">Firebase Emulator Suite</span></strong> — הרצה של Firebase על המחשב, לבדיקות בלי לגעת בנתונים האמיתיים.</td><td>בדיקות יחידה וממשק באפליקציה; בדיקות לפונקציות ולכללי האבטחה בסביבה מקומית.</td></tr>
+    <tr><td>ניהול קוד ועיצוב</td><td><span dir="ltr">Git</span><br><span dir="ltr">GitHub</span><br><span dir="ltr">Figma</span></td><td><strong><span dir="ltr">Git</span></strong> — שמירת היסטוריית השינויים בקוד.<br><strong><span dir="ltr">GitHub</span></strong> — האתר שבו נשמר הקוד המשותף. Pull Request: בקשה לצרף שינוי לקוד; Actions: בדיקות שרצות אוטומטית; Projects: לוח משימות.<br><strong><span dir="ltr">Figma</span></strong> — כלי לעיצוב המסכים לפני שבונים אותם.</td><td>ניהול גרסאות, בדיקות אוטומטיות, לוח משימות ואב-טיפוס.</td></tr>
+    <tr><td>גרסאות יעד</td><td><span dir="ltr">minSdk 26</span><br><span dir="ltr">targetSdk 37</span></td><td><strong><span dir="ltr">minSdk 26</span></strong> — גרסת האנדרואיד הישנה ביותר שהאפליקציה תעבוד בה: Android 8.0.<br><strong><span dir="ltr">targetSdk 37</span></strong> — גרסת האנדרואיד שלפיה האפליקציה נבנית ונבדקת.</td><td>targetSdk: רמת ה-API הנדרשת על ידי Google Play בעת ההגשה.</td></tr>
+  </table>
+</div>
+
+<div class="page">
+  <h2 class="sect">4.2 תוכנית התמחור של Firebase</h2>
+  <p>הפעלת Cloud Functions, ובכללן פונקציות מתוזמנות, מחייבת את תוכנית Blaze של Firebase, שבה התשלום נקבע לפי השימוש. התוכנית כוללת מכסות שימוש ללא עלות, והיקף השימוש הצפוי בפרויקט נמוך; קליטת המחירים כותבת רק מוצרים שמחירם השתנה, כדי לצמצם את מספר הכתיבות.</p>
+</div>
+
+<div class="page">
+  <div class="part-label">פרק 5</div>
+  <h1 class="part-title">ארכיטקטורת המערכת</h1>
+  <p class="lead">המערכת בנויה משלושה רכיבים: אפליקציית אנדרואיד, מסד הנתונים Cloud Firestore ופונקציות ענן (Cloud Functions). האפליקציה קוראת וכותבת רשימות ופריטים ישירות ב-Firestore, בכפוף לכללי האבטחה. פעולות הדורשות הרשאה רחבה יותר או חישוב בשרת, כגון השוואת סל, שינוי חברוּת ברשימה ומחיקת רשימה, מתבצעות בפונקציות ענן. פונקציות טריגר מעדכנות נתונים נגזרים, כגון מספר הפריטים ברשימה.</p>
+  <h2 class="sect">5.1 זרימת הנתונים</h2>
+  <div class="flow">
+    <div class="flow-box sun"><div class="title">קובצי המחירים</div><div class="detail">קובצי XML שחמש הרשתות מפרסמות</div></div>
+    <div class="flow-box"><div class="title">ingestPrices</div><div class="detail">פונקציה מתוזמנת, פעם ביום: הורדה, פענוח ועדכון הקטלוג</div></div>
+    <div class="flow-box"><div class="title">Cloud Firestore</div><div class="detail">products · chains · ingestionRuns</div></div>
+
+    <div class="flow-box"><div class="title">אפליקציית אנדרואיד</div><div class="detail">יצירת רשימה, הוספת פריטים והפעלת השוואה</div></div>
+    <div class="flow-box sun"><div class="title">compareBasket</div><div class="detail">עלות הסל בכל רשת והרשת הזולה</div></div>
+    <div class="flow-box"><div class="title">comparisons</div><div class="detail">התקדמות החישוב והתוצאה; האפליקציה מאזינה למסמך</div></div>
+
+    <div class="flow-box"><div class="title">createInviteLink</div><div class="detail">יצירת קישור הזמנה לרשימה; בעלת הרשימה שולחת אותו</div></div>
+    <div class="flow-box"><div class="title">joinList</div><div class="detail">הצטרפות דרך הקישור בתפקיד עורכת</div></div>
+    <div class="flow-box"><div class="title">סנכרון בזמן אמת</div><div class="detail">כל שינוי ברשימה מוצג אצל כל המשתתפות</div></div>
+  </div>
+  <h3 class="sect">קליטת המחירים (שורה עליונה)</h3>
+  <p>הפונקציה המתוזמנת <code dir="ltr">ingestPrices</code> מורידה פעם ביום את קובץ המחירים של סניף הייחוס בכל רשת, מפענחת אותו ומעדכנת את מסמכי המוצרים. לכל רשת נשמרים מועד העדכון האחרון ותוצאת הריצה, וכל ריצה נרשמת באוסף <code dir="ltr">ingestionRuns</code>. את הקליטה של חצי חינם מריץ גם סקריפט ממחשב רגיל (סעיף 3.3).</p>
+  <h3 class="sect">השוואת סל (שורה אמצעית)</h3>
+  <p>האפליקציה יוצרת מסמך השוואה חדש בסטטוס PENDING, מתחילה להאזין לו וקוראת לפונקציה <code dir="ltr">compareBasket</code> עם מזהה המסמך. הפונקציה מעדכנת במסמך את שלב החישוב, ובסיומו את התוצאה, והאפליקציה מציגה את השינויים בזמן אמת.</p>
+  <h3 class="sect">שיתוף (שורה תחתונה)</h3>
+  <p>בעלת הרשימה יוצרת קישור הזמנה בפונקציה <code dir="ltr">createInviteLink</code> ושולחת אותו. משתמשת שלוחצת על הקישור מצטרפת באמצעות הפונקציה <code dir="ltr">joinList</code>, המוסיפה אותה למערך <code dir="ltr">memberUids</code> של הרשימה. מרגע זה כל שינוי שמשתתפת כותבת ב-Firestore מגיע לשאר המשתתפות באמצעות מאזינים (snapshot listeners).</p>
+</div>
+
+<div class="page">
+  <h2 class="sect">5.2 אוספי הנתונים</h2>
+  <table class="data"><colgroup><col style="width:25%"><col style="width:47%"><col style="width:28%"></colgroup>
+    <tr><th>אוסף</th><th>תוכן</th><th>כתיבה</th></tr>
+    <tr><td><code dir="ltr">users/{uid}</code></td><td>פרטי המשתמשת ומונה ההשוואות.</td><td>המשתמשת עצמה; compareBasket (מונה ההשוואות)</td></tr>
+    <tr><td><code dir="ltr">shoppingLists/{listId}</code></td><td>שם, בעלת הרשימה, מערך המשתתפות, מספר הפריטים ותוצאת ההשוואה האחרונה.</td><td>האפליקציה (יצירה ושם); פונקציות (חברוּת, מונים, תוצאת השוואה ומחיקה)</td></tr>
+    <tr><td><code dir="ltr">…/items/{itemId}</code></td><td>פריטי הרשימה: ברקוד, שם, כמות, הערה, מי הוסיפה.</td><td>חברות ברשימה</td></tr>
+    <tr><td><code dir="ltr">…/members/{uid}</code></td><td>תפקיד (OWNER או EDITOR), שם ומועד הצטרפות.</td><td>פונקציות בלבד (onListCreated, joinList, removeMember)</td></tr>
+    <tr><td><code dir="ltr">inviteLinks/{token}</code></td><td>קישור ההזמנה של כל רשימה, ופרטי הרשימה המוצגים במסך ההצטרפות.</td><td>פונקציות בלבד</td></tr>
+    <tr><td><code dir="ltr">products/{barcode}</code></td><td>שם המוצר, יצרן, תחיליות לחיפוש ומחירים בכל רשת.</td><td>פונקציית הקליטה בלבד</td></tr>
+    <tr><td><code dir="ltr">chains/{chainId}</code></td><td>שם הרשת, סניף הייחוס ומועד העדכון האחרון; בתת-המסמך snapshot/latest תמונת המחירים מהריצה הקודמת.</td><td>פונקציית הקליטה בלבד</td></tr>
+    <tr><td><code dir="ltr">comparisons/{id}</code></td><td>בקשת השוואה (סוג ההשוואה ותקציב), שלב החישוב והתוצאה.</td><td>האפליקציה (יצירה בסטטוס PENDING); compareBasket (שלבים ותוצאה)</td></tr>
+    <tr><td><code dir="ltr">ingestionRuns/{id}</code></td><td>יומן ריצות הקליטה: רשת, זמן, סטטוס, מספר מוצרים.</td><td>פונקציית הקליטה בלבד</td></tr>
+  </table>
+  <h2 class="sect">5.3 נתונים במכשיר</h2>
+  <ul class="plain">
+    <li><strong>מטמון Firestore</strong> — הרשימות והפריטים נשמרים במטמון המובנה של Firestore. ללא חיבור ניתן לצפות ברשימות ולערוך אותן, והשינויים נשלחים כשהחיבור חוזר.</li>
+    <li><strong>Room</strong> — מוצרים שנוספו לאחרונה והיסטוריית החיפוש, לצורך הצגת הצעות מהירות במסך הוספת המוצרים. לכל משתמשת קובץ נפרד, כך שמשתמשת אחרת באותו מכשיר אינה רואה אותם.</li>
+  </ul>
+</div>
+
+<div class="page">
+  <h2 class="sect">5.4 שכבות האפליקציה</h2>
+  <p>קוד האפליקציה בנוי בשיטת MVVM, בארבע שכבות. כל שכבה פונה רק לשכבה שמתחתיה, ולכן אפשר להחליף שכבה אחת בלי לשנות את האחרות.</p>
+  <table class="data"><colgroup><col style="width:20%"><col style="width:45%"><col style="width:35%"></colgroup>
+    <tr><th>שכבה</th><th>תפקיד</th><th>דוגמה</th></tr>
+    <tr><td><strong>מסך</strong><br>Fragment</td><td>מציג את הנתונים ומעביר ל-ViewModel את פעולות המשתמשת. אינו פונה ישירות ל-Firebase.</td><td><code dir="ltr">ListEditorFragment</code></td></tr>
+    <tr><td><strong>לוגיקת המסך</strong><br>ViewModel</td><td>מחזיק את מצב המסך באובייקט אחד ומפרסם אותו ב-LiveData. בודק קלט, למשל אורך שם וכמות, לפני שליחה.</td><td><code dir="ltr">ListEditorViewModel</code></td></tr>
+    <tr><td><strong>מאגר</strong><br>Repository</td><td>נקודת הגישה לנתונים של תחום אחד. מחזיר תוצאה (<code dir="ltr">Result</code>) שמכילה את הנתונים או קוד שגיאה מוכר.</td><td><code dir="ltr">ListRepository</code>, <code dir="ltr">SharingRepository</code></td></tr>
+    <tr><td><strong>מקור נתונים</strong><br>DataSource</td><td>הקריאות בפועל ל-Firestore ולפונקציות הענן. ממשק אחד, עם שני מימושים.</td><td><code dir="ltr">FirestoreDataSource</code>, <code dir="ltr">FakeDataSource</code></td></tr>
+  </table>
+  <p>המחלקה <code dir="ltr">ServiceLocator</code> היא המקום היחיד שבו נבחר מקור הנתונים. באפליקציה עצמה זהו <code dir="ltr">FirestoreDataSource</code>, שפונה ל-Firebase. <code dir="ltr">FakeDataSource</code> שומר את הנתונים בזיכרון ומחקה את פעולות השרת. בדיקות היחידה (JUnit) ובדיקות הממשק (Espresso) משתמשות בו, כדי לבדוק את המסכים ואת הלוגיקה בלי חיבור לרשת ובלי ליצור נתונים אמיתיים.</p>
+  <p>באותו אופן מופרד האימות: <code dir="ltr">AuthRepository</code> פונה לממשק <code dir="ltr">AuthService</code>, שהמימוש שלו באפליקציה פונה ל-Firebase Authentication, ובבדיקות למימוש מדומה. המטמון שבמכשיר נגיש דרך <code dir="ltr">CacheRepository</code>, שפונה ל-Room.</p>
 </div>
 
 
