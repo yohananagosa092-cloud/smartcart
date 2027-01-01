@@ -1,0 +1,79 @@
+# משימה 43: בדיקות אוטומטיות.
+# GitHub מריץ את הקובץ הזה לבד בכל Pull Request, ומציג בו סימון ירוק (הכול עבר) או אדום (משהו נכשל).
+name: בדיקות
+
+# מתי מריצים: בכל PR, ואחרי כל מיזוג ל-main
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# הרשאה לקריאת הקוד בלבד; הבדיקות לא יכולות לשנות שום דבר במאגר
+permissions:
+  contents: read
+
+# אם נדחף קוד חדש לאותו PR, הריצה הישנה נעצרת
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # בדיקות האפליקציה (JUnit)
+  android:
+    name: אפליקציה (JUnit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # מורידים את הקוד של ה-PR
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # Java 25: הגרסה שמוגדרת ב-gradle/gradle-daemon-jvm.properties
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+      # שומר את ההורדות של Gradle בין ריצות, כדי לקצר אותן
+      - uses: gradle/actions/setup-gradle@v6
+      # google-services.json האמיתי לא עולה ל-Git. הבדיקות לא פונות ל-Firebase, ולכן מספיק קובץ לדוגמה
+      - name: קובץ Firebase לדוגמה
+        run: cp .github/google-services.ci.json app/google-services.json
+      - name: הרצת JUnit
+        run: bash ./gradlew testDebugUnitTest --stacktrace
+      # אם בדיקה נכשלה, שומרים את הדוח כדי לראות איזו ולמה
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: junit-report
+          path: app/build/reports/tests/
+          retention-days: 7
+
+  # בדיקות פונקציות הענן (Jest)
+  functions:
+    name: שרת (Jest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # מורידים את הקוד של ה-PR
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # Node 24: אותה גרסה כמו בשרת (functions/package.json)
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: functions/package-lock.json
+      # האמולטור של Firestore צריך Java
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: התקנת הספריות
+        run: npm ci --prefix functions
+      - name: בניית השרת
+        run: npm run build --prefix functions
+      # מריצים עם האמולטור של Firestore; בלעדיו חלק מהבדיקות מדולגות.
+      # demo-smartcart הוא פרויקט מקומי בלבד, בלי גישה ל-Firebase האמיתי
+      - name: הרצת Jest
+        run: npx --yes firebase-tools@15.40.0 emulators:exec --only firestore --project demo-smartcart "npm test --prefix functions"
