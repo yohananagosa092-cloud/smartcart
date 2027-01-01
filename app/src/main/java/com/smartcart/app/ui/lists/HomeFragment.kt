@@ -38,13 +38,9 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
         }
         fun navigate(action: Int) = findNavController().navigate(action)
         view.findViewById<View>(R.id.btn_to_new_list).setOnClickListener { navigate(R.id.action_home_to_newList) }
-        listOf(R.id.home_all_lists, R.id.btn_to_my_lists).forEach {
-            view.findViewById<View>(it).setOnClickListener { navigate(R.id.action_home_to_myLists) }
-        }
-        view.findViewById<View>(R.id.btn_to_shared_lists).setOnClickListener { navigate(R.id.action_home_to_sharedLists) }
-        listOf(R.id.btn_to_profile, R.id.home_avatar).forEach {
-            view.findViewById<View>(it).setOnClickListener { navigate(R.id.action_home_to_profile) }
-        }
+        // הסרגל התחתון עבר ל-MainActivity, כדי שיופיע בכל ארבעת המסכים הראשיים
+        view.findViewById<View>(R.id.home_all_lists).setOnClickListener { navigate(R.id.action_home_to_myLists) }
+        view.findViewById<View>(R.id.home_avatar).setOnClickListener { navigate(R.id.action_home_to_profile) }
         view.findViewById<View>(R.id.home_counts).setOnClickListener { navigate(R.id.action_home_to_myLists) }
 
         val invitationCard = view.findViewById<View>(R.id.home_invitation)
