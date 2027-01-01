@@ -24,18 +24,24 @@ suite("list sharing", () => {
     await expect(manage(db, editor, "createInviteLink", {listId})).rejects.toThrow("NOT_OWNER");
     await expect(manage(db, owner, "removeMember", {listId, memberUid: owner})).rejects.toThrow("CANNOT_REMOVE_OWNER");
   });
-  test("roles, cancellation and membership", async () => {
+  // קישור אחד לכל רשימה, וכל מי שמצטרפת דרכו מקבלת הרשאת עריכה (האפיון, 6.8)
+  test("one edit link per list, cancellation and membership", async () => {
     const token = await invite("VIEWER");
-    const edit = await invite("EDITOR");
-    expect(token).not.toBe(edit);
-    await manage(db, editor, "joinList", {token, role: "EDITOR"});
-    expect((await list.collection("members").doc(editor).get()).get("role")).toBe("VIEWER");
+    // גם בקשה לתפקיד אחר מחזירה את אותו קישור
+    expect(await invite("EDITOR")).toBe(token);
+    await manage(db, editor, "joinList", {token});
+    expect((await list.collection("members").doc(editor).get()).get("role")).toBe("EDITOR");
     await expect(manage(db, editor, "joinList", {token})).rejects.toThrow("ALREADY_MEMBER");
     await manage(db, owner, "removeMember", {listId, memberUid: editor});
-    await manage(db, owner, "cancelInviteLink", {listId, role: "VIEWER"});
+    await manage(db, owner, "cancelInviteLink", {listId});
     await expect(manage(db, editor, "joinList", {token})).rejects.toThrow("LINK_CANCELLED");
-    await manage(db, editor, "joinList", {token: edit});
+  });
+  // קישור ישן שנשמר עם תפקיד צפייה בלבד נותן היום הרשאת עריכה
+  test("an old view-only link still gives edit rights", async () => {
+    await db.doc("inviteLinks/old-viewer-link").set({listId, role: "VIEWER", active: true, listName: "Test"});
+    await manage(db, editor, "joinList", {token: "old-viewer-link"});
     expect((await list.collection("members").doc(editor).get()).get("role")).toBe("EDITOR");
+    await manage(db, owner, "removeMember", {listId, memberUid: editor});
   });
   test("delete removes children and revokes links", async () => {
     const token = await invite("EDITOR");

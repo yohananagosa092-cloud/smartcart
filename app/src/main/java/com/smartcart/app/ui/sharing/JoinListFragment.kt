@@ -7,7 +7,6 @@ import androidx.lifecycle.lifecycleScope
 import com.google.firebase.FirebaseApp
 import com.smartcart.app.R
 import com.smartcart.app.data.ServiceLocator
-import com.smartcart.app.data.model.Role
 import com.smartcart.app.ui.components.FlowScreen
 import kotlinx.coroutines.launch
 
@@ -45,7 +44,8 @@ class JoinListFragment : FlowScreen("הצטרפות לרשימה") {
             status.text = "${link.ownerName} שיתפה איתך רשימה"
             label(getString(R.string.owned_row, link.listName, link.itemCount), true)
             label(link.memberNames.joinToString(" · "))
-            label(if (link.role == Role.VIEWER) "צפייה בלבד" else "ניתן להוסיף, לערוך ולהסיר פריטים")
+            // מי שמצטרפת בקישור תמיד מקבלת הרשאת עריכה
+            label("ניתן להוסיף, לערוך ולהסיר פריטים")
             var joining = false
             action("הצטרפי לרשימה") {
                 if (!joining) viewLifecycleOwner.lifecycleScope.launch {
