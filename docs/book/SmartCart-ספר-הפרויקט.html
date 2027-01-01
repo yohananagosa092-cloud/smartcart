@@ -682,6 +682,7 @@ table.plan tr.milestone td.task .task-detail { font-weight: 400; color: var(--in
     <div class="toc-row"><span class="toc-num">3</span><span>תיאור המערכת</span><span class="toc-page"></span></div>
     <div class="toc-row"><span class="toc-num">4</span><span>טכנולוגיות</span><span class="toc-page"></span></div>
     <div class="toc-row"><span class="toc-num">5</span><span>ארכיטקטורת המערכת</span><span class="toc-page"></span></div>
+    <div class="toc-row"><span class="toc-num">6</span><span>בדיקות ותוצאות</span><span class="toc-page"></span></div>
   </div>
 </div>
 
@@ -889,6 +890,82 @@ table.plan tr.milestone td.task .task-detail { font-weight: 400; color: var(--in
   </table>
   <p>המחלקה <code dir="ltr">ServiceLocator</code> היא המקום היחיד שבו נבחר מקור הנתונים. באפליקציה עצמה זהו <code dir="ltr">FirestoreDataSource</code>, שפונה ל-Firebase. <code dir="ltr">FakeDataSource</code> שומר את הנתונים בזיכרון ומחקה את פעולות השרת. בדיקות היחידה (JUnit) ובדיקות הממשק (Espresso) משתמשות בו, כדי לבדוק את המסכים ואת הלוגיקה בלי חיבור לרשת ובלי ליצור נתונים אמיתיים.</p>
   <p>באותו אופן מופרד האימות: <code dir="ltr">AuthRepository</code> פונה לממשק <code dir="ltr">AuthService</code>, שהמימוש שלו באפליקציה פונה ל-Firebase Authentication, ובבדיקות למימוש מדומה. המטמון שבמכשיר נגיש דרך <code dir="ltr">CacheRepository</code>, שפונה ל-Room.</p>
+</div>
+
+<div class="page">
+  <div class="part-label">פרק 6</div>
+  <h1 class="part-title">בדיקות ותוצאות</h1>
+  <p class="lead">הבדיקות נכתבו בארבע רמות: בדיקות יחידה לאפליקציה, בדיקות יחידה לפונקציות הענן, בדיקות ממשק על המסכים ובדיקות אינטגרציה על מכשיר מול Firebase. הנתונים בפרק נמדדו ב-27.12.2026, על הקוד של כל ענפי הפיתוח הפתוחים באותו יום, כשהם ממוזגים יחד.</p>
+  <h2 class="sect">6.1 סוגי הבדיקות והיקפן</h2>
+  <table class="data"><colgroup><col style="width:22%"><col style="width:22%"><col style="width:12%"><col style="width:44%"></colgroup>
+    <tr><th>סוג</th><th>כלי</th><th>מספר בדיקות</th><th>מה נבדק</th></tr>
+    <tr><td>בדיקות יחידה באפליקציה</td><td><span dir="ltr">JUnit</span></td><td>106</td><td>ה-ViewModels של מסכי ההרשמה, ההתחברות, אימות הדוא״ל, הבית, עריכת הרשימה וההשוואה; שכבת הנתונים מול מקור נתונים מדומה; המרת מסמכי Firestore לאובייקטים; המטמון המקומי; בדיקת קישורי הזמנה.</td></tr>
+    <tr><td>בדיקות יחידה בשרת</td><td><span dir="ltr">Jest</span> · <span dir="ltr">Firestore Emulator</span></td><td>59</td><td>עלות הסל (10), פריטים חסרים (12), הפונקציה <code dir="ltr">compareBasket</code> כולה, כולל הרשאות ושגיאות (29), פונקציות השיתוף (4) וסביבת הבדיקות (4).</td></tr>
+    <tr><td>בדיקות ממשק</td><td><span dir="ltr">Espresso</span></td><td>5</td><td>התחברות עם סיסמה שגויה ונכונה; יצירת רשימה והוספת פריט מהקטלוג; זרימת מסכי האימות; עריכת רשימה והשוואה.</td></tr>
+    <tr><td>בדיקות אינטגרציה</td><td>מכשיר מול Firebase</td><td>3</td><td>הרשמה, יצירת רשימה והוספת מוצר; השוואת סל והשוואתה לחישוב ידני; מדידת זמן החישוב.</td></tr>
+  </table>
+  <p>כל בדיקות היחידה והממשק עברו בהרצה האחרונה. בדיקות היחידה והממשק רצות מול מקור נתונים מדומה (<code dir="ltr">FakeDataSource</code>, סעיף 5.4), ובדיקות השרת מול אמולטור של Firestore. לכן הן אינן תלויות ברשת ואינן יוצרות נתונים בפרויקט האמיתי. בדיקות האינטגרציה רצות ידנית, משום שהן יוצרות חשבון ונתונים אמיתיים; בסופן חשבון הבדיקה נמחק.</p>
+  <h2 class="sect">6.2 הרצה אוטומטית</h2>
+  <p>בכל Pull Request ובכל עדכון של הענף <code dir="ltr">main</code>, GitHub Actions מריץ את בדיקות היחידה של האפליקציה ואת בדיקות השרת. בדיקות השרת רצות מול אמולטור של Firestore, שמופעל בתוך תהליך ההרצה. קובצי הבדיקה של השרת רצים בזה אחר זה ולא במקביל, משום שכולם משתמשים באותו אמולטור, ובדיקה אחת מוחקת את נתוניו. תוצאת ההרצה מוצגת ב-Pull Request לפני המיזוג.</p>
+</div>
+
+<div class="page">
+  <h2 class="sect">6.3 בדיקת חישוב ההשוואה</h2>
+  <p>החישוב נבדק בשני שלבים, לפי סעיף 3.4. בשלב הראשון, 51 תרחישים על נתונים מדומים בבדיקות השרת. לכל תרחיש חושבו מראש ביד הסכום בכל רשת והרשת הזולה. התרחישים כוללים פריט אחד, סכום שווה בשתי רשתות, פריט החסר ברשת אחת ובכמה רשתות, ומוצר שהוסר מקובץ של רשת. כל 51 התרחישים עברו.</p>
+  <p>בשלב השני, בדיקת אינטגרציה מול Firebase, על מחירים אמיתיים מהקטלוג (21.12.2026). הבדיקה יצרה רשימה של ארבעה מוצרים, אחד מהם בכמות 2, והריצה השוואה לפי תקציב של 100 ₪. אחר כך היא חישבה את הסל מחדש מאותם מחירים, והשוותה לתוצאת השרת.</p>
+  <table class="data"><colgroup><col style="width:30%"><col style="width:7%"><col style="width:12.6%"><col style="width:12.6%"><col style="width:12.6%"><col style="width:12.6%"><col style="width:12.6%"></colgroup>
+    <tr><th>מוצר</th><th>כמות</th><th>רמי לוי</th><th>שופרסל</th><th>יוחננוף</th><th>חצי חינם</th><th>אושר עד</th></tr>
+    <tr><td>במבה 80 גרם</td><td>2</td><td>4.00</td><td>4.90</td><td>3.90</td><td>4.60</td><td>3.90</td></tr>
+    <tr><td>קוטג' 5% 250 גרם</td><td>1</td><td>5.90</td><td>6.10</td><td>5.90</td><td>6.10</td><td>5.90</td></tr>
+    <tr><td>תערובת לעוגת שוקולד</td><td>1</td><td>17.90</td><td>21.90</td><td>17.90</td><td>17.90</td><td>16.90</td></tr>
+    <tr><td>משקה מאלט קוואס</td><td>1</td><td>12.10</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
+    <tr><td><strong>עלות הסל המשותף</strong></td><td></td><td>31.80</td><td>37.80</td><td>31.60</td><td>33.20</td><td><strong>30.60</strong></td></tr>
+    <tr><td><strong>יתרה מ-100 ₪</strong></td><td></td><td>68.20</td><td>62.20</td><td>68.40</td><td>66.80</td><td><strong>69.40</strong></td></tr>
+  </table>
+  <p>משקה המאלט נמכר רק ברמי לוי, ולכן הוא הוצג כפריט חסר ולא נכלל בסכומים. הסכום והיתרה בכל רשת, מספר הפריטים בסל המשותף והרשת הזולה (אושר עד) היו זהים בתוצאת השרת ובחישוב הידני.</p>
+</div>
+
+<div class="page">
+  <h2 class="sect">6.4 מדדי כיסוי</h2>
+  <p>מדד הכיסוי הוא אחוז שורות הקוד שהבדיקות האוטומטיות מריצות. הכיסוי נמדד בכלי JaCoCo לבדיקות היחידה של האפליקציה, ובכלי Jest לבדיקות השרת.</p>
+  <table class="data"><colgroup><col style="width:50%"><col style="width:25%"><col style="width:25%"></colgroup>
+    <tr><th>אפליקציה: חלק בקוד</th><th>שורות מכוסות</th><th>כיסוי</th></tr>
+    <tr><td>ViewModels של ההשוואה</td><td><span dir="ltr">129 / 138</span></td><td>93.5%</td></tr>
+    <tr><td>ViewModels של האימות</td><td><span dir="ltr">163 / 187</span></td><td>87.2%</td></tr>
+    <tr><td>ViewModels של הרשימות</td><td><span dir="ltr">165 / 231</span></td><td>71.4%</td></tr>
+    <tr><td>Repositories</td><td><span dir="ltr">153 / 175</span></td><td>87.4%</td></tr>
+    <tr><td>המרת מסמכי Firestore</td><td><span dir="ltr">79 / 79</span></td><td>100%</td></tr>
+    <tr><td>מקור הנתונים המדומה</td><td><span dir="ltr">275 / 294</span></td><td>93.5%</td></tr>
+    <tr><td>מקור הנתונים של Firebase</td><td><span dir="ltr">0 / 235</span></td><td>0%</td></tr>
+    <tr><td>ממשק המשתמש: מסכים ורכיבים</td><td><span dir="ltr">10 / 1,164</span></td><td>0.9%</td></tr>
+    <tr><td><strong>סך הכול</strong></td><td><strong><span dir="ltr">1,191 / 3,023</span></strong></td><td><strong>39.4%</strong></td></tr>
+  </table>
+  <table class="data"><colgroup><col style="width:50%"><col style="width:25%"><col style="width:25%"></colgroup>
+    <tr><th>שרת: חלק בקוד</th><th>שורות מכוסות</th><th>כיסוי</th></tr>
+    <tr><td>חישוב ההשוואה (<code dir="ltr">computeComparison</code>)</td><td><span dir="ltr">35 / 35</span></td><td>100%</td></tr>
+    <tr><td>הפונקציה <code dir="ltr">compareBasket</code></td><td><span dir="ltr">87 / 91</span></td><td>95.6%</td></tr>
+    <tr><td>פונקציות השיתוף (<code dir="ltr">manage</code>)</td><td><span dir="ltr">64 / 66</span></td><td>97.0%</td></tr>
+    <tr><td>השוואת מחירים לריצה הקודמת (<code dir="ltr">diffPrices</code>)</td><td><span dir="ltr">14 / 14</span></td><td>100%</td></tr>
+    <tr><td>קליטת המחירים: הורדה, פענוח וכתיבה</td><td><span dir="ltr">0 / 285</span></td><td>0%</td></tr>
+    <tr><td>פונקציות טריגר</td><td><span dir="ltr">0 / 47</span></td><td>0%</td></tr>
+    <tr><td><strong>סך הכול</strong></td><td><strong><span dir="ltr">208 / 579</span></strong></td><td><strong>35.9%</strong></td></tr>
+  </table>
+  <p>הלוגיקה של ההשוואה, השיתוף וה-ViewModels מכוסה ברובה בבדיקות היחידה. המסכים ומקור הנתונים של Firebase אינם נספרים במדד הזה: את המסכים בודקות בדיקות הממשק (Espresso), ואת הפנייה ל-Firebase בודקות בדיקות האינטגרציה על המכשיר. בשרת, קליטת המחירים ופונקציות הטריגר אינם מכוסים בבדיקות יחידה. הם נבדקו בהרצה על Firebase, דרך יומן ריצות הקליטה ובדיקות האינטגרציה.</p>
+</div>
+
+<div class="page">
+  <h2 class="sect">6.5 זמן החישוב</h2>
+  <p>זמן החישוב נמדד בבדיקת אינטגרציה מול Firebase (27.12.2026), על רשימה של עשרה מוצרים מהקטלוג, בחמש השוואות רצופות. לכל השוואה נמדדו שני זמנים: זמן החישוב בשרת, שהפונקציה <code dir="ltr">compareBasket</code> כותבת במסמך ההשוואה (<code dir="ltr">computeTimeMs</code>), והזמן הכולל באפליקציה, מיצירת מסמך ההשוואה ועד סיום החישוב, כולל התקשורת ברשת.</p>
+  <table class="data"><colgroup><col style="width:20%"><col style="width:40%"><col style="width:40%"></colgroup>
+    <tr><th>השוואה</th><th>זמן בשרת (מילישניות)</th><th>זמן כולל באפליקציה (מילישניות)</th></tr>
+    <tr><td>1</td><td>258</td><td>5,066</td></tr>
+    <tr><td>2</td><td>173</td><td>1,067</td></tr>
+    <tr><td>3</td><td>143</td><td>810</td></tr>
+    <tr><td>4</td><td>225</td><td>1,002</td></tr>
+    <tr><td>5</td><td>132</td><td>876</td></tr>
+    <tr><td><strong>ממוצע</strong></td><td><strong>186</strong></td><td><strong>1,764</strong></td></tr>
+  </table>
+  <p>החישוב עצמו בשרת נמשך פחות מ-0.3 שניות. ההשוואה הראשונה ארכה כחמש שניות, משום שהפונקציה לא רצה זמן מה והשרת הפעיל אותה מחדש (cold start). בהשוואות הבאות הזמן הכולל היה כשנייה אחת. זמנים אלה נמוכים ממגבלת ההמתנה של 30 שניות שבאפליקציה, שאחריה מוצגת הודעת שגיאה.</p>
 </div>
 
 
